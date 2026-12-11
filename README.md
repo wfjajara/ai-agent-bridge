@@ -1,0 +1,68 @@
+# AI Agent Bridge
+
+Local-first, agent-agnostic bridge that executes tasks through versioned
+contracts, explicit authorization, and pluggable runners. The core knows
+nothing about any specific agent: adapters (runners) implement one small
+interface, and the first adapter is **OpenCode via CLI subprocess**.
+Orca is the intended first execution environment (worktrees/supervision);
+the bridge itself is runtime-independent.
+
+**Status: v0.1** — contracts, policy, local store, MockRunner and the
+OpenCodeRunner are implemented and unit-tested (`node --test`, stdlib only,
+zero external dependencies). See `docs/IMPLEMENTATION-STATUS.md` for the
+implemented/tested/verified matrix and what remains pending.
+
+## Quickstart
+
+```bash
+# from a directory you want the bridge to be allowed to operate in
+node src/cli/bridge.js init          # writes .bridge-policy.json (allows cwd)
+
+cat > task.json <<'JSON'
+{
+  "project_id": "my-project",
+  "workspace_dir": "/absolute/path/to/my-project",
+  "operation": "inspect",
+  "prompt": "Summarize the repository structure.",
+  "executor": "mock",
+  "limits": { "timeout_ms": 60000 },
+  "authorization": {
+    "decision": "approved",
+    "authorized_by": "you",
+    "authorized_at": "2026-12-11T00:00:00Z"
+  }
+}
+JSON
+
+node src/cli/bridge.js submit task.json   # validates contract + policy, persists (no execution)
+node src/cli/bridge.js execute <taskId>   # executes exactly once, never auto-retries
+node src/cli/bridge.js status <taskId>
+node src/cli/bridge.js result <taskId>
+node src/cli/bridge.js events <taskId>
+```
+
+Use `"executor": "opencode"` to run through the installed OpenCode CLI
+(configure the binary with `OPENCODE_BIN` if it is not on `PATH`).
+
+## Layout
+
+```
+src/contracts/   versioned task/result/event contracts + task state machine
+src/policy/      local authorization policy (allowlisted dirs/executors/operations)
+src/store/       local JSON/JSONL persistence (tasks, results, events, sessions)
+src/runners/     Runner interface, MockRunner, OpenCodeRunner (execFile, argv only)
+src/services/    TaskService: submit -> policy -> authorize -> execute (once)
+src/cli/         bridge.js command line interface
+tests/           node:test suites (contracts, policy, store, runners, service, cli)
+docs/            ARCHITECTURE.md · SECURITY.md · IMPLEMENTATION-STATUS.md
+```
+
+## Security invariants (summary)
+
+- No task arrives executable: contract validation **and** policy authorization (explicit approver + date, allowlisted directory/executor/operation) are both required before execution.
+- Runners are invoked with argument arrays via `execFile` — prompts are never interpolated into a shell. The OpenCode adapter never passes `--auto`.
+- Timeouts kill the whole process tree; unknown outcomes are terminal and **never auto-retried**.
+- No tokens, passwords or credentials are logged or persisted; runner output is secret-redacted before storage.
+- Local-first only in v0.1: no public endpoint, tunnel, webhook or external relay.
+
+Details: `docs/SECURITY.md`. Design rationale: `docs/ARCHITECTURE.md`.

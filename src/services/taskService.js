@@ -1,0 +1,190 @@
+import { createTask, validateTask } from '../contracts/task.js';
+import { createResult, createEvent } from '../contracts/result.js';
+import { transition } from '../contracts/stateMachine.js';
+import { evaluateTask } from '../policy/policy.js';
+
+export class ValidationError extends Error {
+  constructor(errors) {
+    super(`invalid task contract: ${errors.join('; ')}`);
+    this.name = 'ValidationError';
+    this.code = 'VALIDATION_ERROR';
+    this.errors = errors;
+  }
+}
+
+export class TaskNotFoundError extends Error {
+  constructor(taskId) {
+    super(`task not found: ${taskId}`);
+    this.name = 'TaskNotFoundError';
+    this.code = 'TASK_NOT_FOUND';
+    this.taskId = taskId;
+  }
+}
+
+export class InvalidStateError extends Error {
+  constructor(taskId, state) {
+    super(`cannot execute task ${taskId} in state ${state} (expected AUTHORIZED)`);
+    this.name = 'InvalidStateError';
+    this.code = 'INVALID_STATE';
+    this.taskId = taskId;
+    this.state = state;
+  }
+}
+
+const TERMINAL_EVENT = {
+  COMPLETED: 'task.completed',
+  FAILED: 'task.failed',
+  TIMEOUT: 'task.timeout',
+  UNKNOWN: 'task.unknown',
+  CANCELLED: 'task.cancelled',
+};
+
+const STATUS_TO_STATE = {
+  succeeded: 'COMPLETED',
+  failed: 'FAILED',
+  timeout: 'TIMEOUT',
+  cancelled: 'CANCELLED',
+  unknown: 'UNKNOWN',
+};
+
+export class TaskService {
+  constructor({ store, policy, runners }) {
+    this.store = store;
+    this.policy = policy;
+    this.runners = runners || {};
+    this.controllers = new Map();
+  }
+
+  _event(task, type, payload = {}) {
+    return this.store.appendEvent(createEvent({ taskId: task.id, type, payload }));
+  }
+
+  submit(input) {
+    const task = createTask(input);
+    const validation = validateTask(task);
+    if (!validation.ok) throw new ValidationError(validation.errors);
+    this.store.saveTask(task);
+    this._event(task, 'task.created', { executor: task.executor, operation: task.operation });
+    const verdict = evaluateTask(task, this.policy);
+    if (!verdict.allowed) {
+      transition(task, 'REJECTED');
+      this.store.saveTask(task);
+      this._event(task, 'task.rejected', { reasons: verdict.reasons });
+      return { task, verdict };
+    }
+    transition(task, 'AUTHORIZED');
+    this.store.saveTask(task);
+    this._event(task, 'task.authorized', { authorized_by: task.authorization.authorized_by });
+    return { task, verdict };
+  }
+
+  getTask(taskId) {
+    const task = this.store.getTask(taskId);
+    if (!task) throw new TaskNotFoundError(taskId);
+    return task;
+  }
+
+  listTasks() {
+    return this.store.listTasks();
+  }
+
+  getResult(taskId) {
+    this.getTask(taskId);
+    return this.store.getResult(taskId);
+  }
+
+  listEvents(taskId) {
+    this.getTask(taskId);
+    return this.store.listEvents(taskId);
+  }
+
+  cancel(taskId) {
+    const controller = this.controllers.get(taskId);
+    if (!controller) return false;
+    controller.abort();
+    return true;
+  }
+
+  async execute(taskId) {
+    const task = this.getTask(taskId);
+    if (task.state !== 'AUTHORIZED') throw new InvalidStateError(taskId, task.state);
+    const runner = this.runners[task.executor];
+    const startedAt = new Date();
+
+    transition(task, 'RUNNING');
+    this.store.saveTask(task);
+    this._event(task, 'task.started', { executor: task.executor });
+
+    const controller = new AbortController();
+    this.controllers.set(taskId, controller);
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; controller.abort(); }, task.limits.timeout_ms);
+
+    const session = this.store.getSession(taskId);
+    let runnerResult;
+    try {
+      if (!runner) {
+        runnerResult = { status: 'failed', output: '', error: `executor not registered: ${task.executor}`, exitCode: null, sessionId: null };
+      } else {
+        runnerResult = await runner.run({
+          task,
+          workspaceDir: task.workspace_dir,
+          sessionId: session ? session.session_id : null,
+          signal: controller.signal,
+          timeoutMs: task.limits.timeout_ms,
+        });
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        runnerResult = {
+          status: timedOut ? 'timeout' : 'cancelled',
+          output: '',
+          error: timedOut ? `timed out after ${task.limits.timeout_ms}ms` : 'cancelled by caller',
+          exitCode: null,
+          sessionId: session ? session.session_id : null,
+        };
+      } else {
+        runnerResult = {
+          status: 'failed',
+          output: '',
+          error: String(err && err.message ? err.message : err),
+          exitCode: null,
+          sessionId: session ? session.session_id : null,
+        };
+      }
+    } finally {
+      clearTimeout(timer);
+      this.controllers.delete(taskId);
+    }
+
+    if (timedOut && runnerResult.status === 'cancelled') {
+      runnerResult = { ...runnerResult, status: 'timeout', error: runnerResult.error || `timed out after ${task.limits.timeout_ms}ms` };
+    }
+    const terminalState = STATUS_TO_STATE[runnerResult.status] || 'UNKNOWN';
+
+    const result = createResult({
+      taskId: task.id,
+      executor: task.executor,
+      status: runnerResult.status in STATUS_TO_STATE ? runnerResult.status : 'unknown',
+      output: runnerResult.output || '',
+      error: runnerResult.error || null,
+      exitCode: runnerResult.exitCode === undefined ? null : runnerResult.exitCode,
+      sessionId: runnerResult.sessionId || null,
+      startedAt: startedAt.toISOString(),
+      finishedAt: new Date().toISOString(),
+    });
+
+    transition(task, terminalState);
+    this.store.saveTask(task);
+    this.store.saveResult(result);
+    if (result.session_id) {
+      this.store.saveSession(task.id, { executor: task.executor, session_id: result.session_id });
+    }
+    this._event(task, TERMINAL_EVENT[terminalState], {
+      status: result.status,
+      exit_code: result.exit_code,
+      session_id: result.session_id,
+    });
+    return { task, result };
+  }
+}

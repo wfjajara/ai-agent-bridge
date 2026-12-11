@@ -7,11 +7,25 @@ export const DEFAULT_TIMEOUT_MS = 120000;
 export const MAX_TIMEOUT_MS = 900000;
 export const MAX_PROMPT_CHARS = 100000;
 export const DEFAULT_MAX_OUTPUT_BYTES = 1048576;
+export const FILESYSTEM_ACCESS_VALUES = ['read', 'read_write'];
+export const DEFAULT_FILESYSTEM_ACCESS = 'read';
+export const FILESYSTEM_READ_WRITE_CAPABILITY = 'filesystem.read_write';
 
 const SAFE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 
 export function isSafeId(id) {
   return typeof id === 'string' && SAFE_ID_RE.test(id);
+}
+
+/**
+ * Effective filesystem capability of a task. Absence of `filesystem.access`
+ * (including legacy v1.0 tasks persisted before this field existed) means
+ * "read". Returns null when a declared value is present but invalid.
+ */
+export function resolveFilesystemAccess(task) {
+  const access = task?.filesystem?.access;
+  if (access === undefined) return DEFAULT_FILESYSTEM_ACCESS;
+  return FILESYSTEM_ACCESS_VALUES.includes(access) ? access : null;
 }
 
 export function createTask(input = {}) {
@@ -23,6 +37,11 @@ export function createTask(input = {}) {
     operation: input.operation,
     prompt: input.prompt,
     executor: input.executor || 'opencode',
+    // Absent capability defaults to "read" (legacy tasks stay read-only).
+    // A present-but-invalid value is preserved so validateTask rejects it.
+    filesystem: {
+      access: input.filesystem?.access === undefined ? DEFAULT_FILESYSTEM_ACCESS : input.filesystem.access,
+    },
     limits: {
       timeout_ms: input.limits?.timeout_ms ?? DEFAULT_TIMEOUT_MS,
       max_output_bytes: input.limits?.max_output_bytes ?? DEFAULT_MAX_OUTPUT_BYTES,
@@ -70,6 +89,13 @@ export function validateTask(task) {
   if (maxOut !== undefined && (!Number.isInteger(maxOut) || maxOut <= 0)) {
     errors.push('limits.max_output_bytes must be a positive integer');
   }
+  if (task.filesystem !== undefined) {
+    if (!task.filesystem || typeof task.filesystem !== 'object' || Array.isArray(task.filesystem)) {
+      errors.push('filesystem must be an object with access "read" or "read_write"');
+    } else if (task.filesystem.access !== undefined && !FILESYSTEM_ACCESS_VALUES.includes(task.filesystem.access)) {
+      errors.push('filesystem.access must be "read" or "read_write"');
+    }
+  }
   const auth = task.authorization;
   if (!auth || typeof auth !== 'object') {
     errors.push('authorization is required (decision, authorized_by, authorized_at)');
@@ -80,6 +106,12 @@ export function validateTask(task) {
     }
     if (!auth.authorized_at || Number.isNaN(Date.parse(auth.authorized_at))) {
       errors.push('authorization.authorized_at must be an ISO-8601 date-time');
+    }
+    if (auth.approved_capabilities !== undefined) {
+      const caps = auth.approved_capabilities;
+      if (!Array.isArray(caps) || caps.some((c) => typeof c !== 'string' || !c.trim())) {
+        errors.push('authorization.approved_capabilities must be an array of capability strings');
+      }
     }
   }
   return { ok: errors.length === 0, errors };

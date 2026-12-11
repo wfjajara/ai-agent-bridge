@@ -1,4 +1,5 @@
 import { BaseRunner } from './runner.js';
+import { resolveFilesystemAccess } from '../contracts/task.js';
 
 const waitWithAbort = (ms, signal) => new Promise((resolve, reject) => {
   const timer = setTimeout(resolve, ms);
@@ -27,6 +28,7 @@ export class MockRunner extends BaseRunner {
       taskId: ctx.task.id,
       prompt: ctx.task.prompt,
       workspaceDir: ctx.workspaceDir,
+      filesystemAccess: ctx.filesystemAccess || resolveFilesystemAccess(ctx.task),
       sessionId: ctx.sessionId || null,
       at: new Date().toISOString(),
     });

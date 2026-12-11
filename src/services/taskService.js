@@ -1,4 +1,4 @@
-import { createTask, validateTask } from '../contracts/task.js';
+import { createTask, validateTask, resolveFilesystemAccess } from '../contracts/task.js';
 import { createResult, createEvent } from '../contracts/result.js';
 import { transition } from '../contracts/stateMachine.js';
 import { evaluateTask } from '../policy/policy.js';
@@ -64,7 +64,11 @@ export class TaskService {
     const validation = validateTask(task);
     if (!validation.ok) throw new ValidationError(validation.errors);
     this.store.saveTask(task);
-    this._event(task, 'task.created', { executor: task.executor, operation: task.operation });
+    this._event(task, 'task.created', {
+      executor: task.executor,
+      operation: task.operation,
+      filesystem_access: resolveFilesystemAccess(task),
+    });
     const verdict = evaluateTask(task, this.policy);
     if (!verdict.allowed) {
       transition(task, 'REJECTED');
@@ -74,7 +78,10 @@ export class TaskService {
     }
     transition(task, 'AUTHORIZED');
     this.store.saveTask(task);
-    this._event(task, 'task.authorized', { authorized_by: task.authorization.authorized_by });
+    this._event(task, 'task.authorized', {
+      authorized_by: task.authorization.authorized_by,
+      filesystem_access: resolveFilesystemAccess(task),
+    });
     return { task, verdict };
   }
 
@@ -122,12 +129,25 @@ export class TaskService {
 
     const session = this.store.getSession(taskId);
     let runnerResult;
+    // Execution-time capability guard (defense in depth for tasks persisted
+    // AUTHORIZED before filesystem capabilities existed, or with a tampered
+    // store): an invalid capability, or an edit operation without the
+    // read_write capability, never reaches the runner.
+    const filesystemAccess = resolveFilesystemAccess(task);
+    const capabilityBlock = filesystemAccess === null
+      ? 'invalid filesystem.access (must be "read" or "read_write")'
+      : (task.operation === 'edit' && filesystemAccess !== 'read_write'
+        ? 'operation "edit" requires filesystem.access "read_write"'
+        : null);
     try {
-      if (!runner) {
+      if (capabilityBlock) {
+        runnerResult = { status: 'failed', output: '', error: capabilityBlock, exitCode: null, sessionId: null };
+      } else if (!runner) {
         runnerResult = { status: 'failed', output: '', error: `executor not registered: ${task.executor}`, exitCode: null, sessionId: null };
       } else {
         runnerResult = await runner.run({
           task,
+          filesystemAccess,
           workspaceDir: task.workspace_dir,
           sessionId: session ? session.session_id : null,
           signal: controller.signal,

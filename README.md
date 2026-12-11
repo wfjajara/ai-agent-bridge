@@ -7,7 +7,7 @@ interface, and the first adapter is **OpenCode via CLI subprocess**.
 Orca is the intended first execution environment (worktrees/supervision);
 the bridge itself is runtime-independent.
 
-**Status: v0.1** — contracts, policy, local store, MockRunner and the
+**Status: v0.1** â€” contracts, policy, local store, MockRunner and the
 OpenCodeRunner are implemented and unit-tested (`node --test`, stdlib only,
 zero external dependencies). See `docs/IMPLEMENTATION-STATUS.md` for the
 implemented/tested/verified matrix and what remains pending.
@@ -25,6 +25,7 @@ cat > task.json <<'JSON'
   "operation": "inspect",
   "prompt": "Summarize the repository structure.",
   "executor": "mock",
+  "filesystem": { "access": "read" },
   "limits": { "timeout_ms": 60000 },
   "authorization": {
     "decision": "approved",
@@ -44,6 +45,14 @@ node src/cli/bridge.js events <taskId>
 Use `"executor": "opencode"` to run through the installed OpenCode CLI
 (configure the binary with `OPENCODE_BIN` if it is not on `PATH`).
 
+`filesystem.access` is `"read"` by default (omitting it â€” including legacy
+tasks â€” means read-only). Write access requires *both*
+`"access": "read_write"` **and** `"filesystem.read_write"` inside
+`authorization.approved_capabilities`; a generic approval is never enough.
+For OpenCode, the effective tool permissions are forced per run and verified
+before execution (shell/external actions stay denied in both modes) â€” see
+`docs/SECURITY.md`.
+
 ## Layout
 
 ```
@@ -54,13 +63,14 @@ src/runners/     Runner interface, MockRunner, OpenCodeRunner (execFile, argv on
 src/services/    TaskService: submit -> policy -> authorize -> execute (once)
 src/cli/         bridge.js command line interface
 tests/           node:test suites (contracts, policy, store, runners, service, cli)
-docs/            ARCHITECTURE.md · SECURITY.md · IMPLEMENTATION-STATUS.md
+docs/            ARCHITECTURE.md Â· SECURITY.md Â· IMPLEMENTATION-STATUS.md
 ```
 
 ## Security invariants (summary)
 
-- No task arrives executable: contract validation **and** policy authorization (explicit approver + date, allowlisted directory/executor/operation) are both required before execution.
-- Runners are invoked with argument arrays via `execFile` — prompts are never interpolated into a shell. The OpenCode adapter never passes `--auto`.
+- No task arrives executable: contract validation **and** policy authorization (explicit approver + date, allowlisted directory/executor/operation, filesystem capability) are both required before execution. `read_write` needs specific capability approval and `edit` without it is denied at policy *and* execution time.
+- OpenCode runs use `--standalone` with a bridge-forced permission envelope (verified pre-run via the binary's own effective config): read can never edit, read_write can only edit inside the workspace, and shell/push/external actions are denied either way. Never `--auto`.
+- Runners are invoked with argument arrays via `execFile` â€” prompts are never interpolated into a shell. The OpenCode adapter never passes `--auto`.
 - Timeouts kill the whole process tree; unknown outcomes are terminal and **never auto-retried**.
 - No tokens, passwords or credentials are logged or persisted; runner output is secret-redacted before storage.
 - Local-first only in v0.1: no public endpoint, tunnel, webhook or external relay.

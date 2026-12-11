@@ -12,7 +12,7 @@ const HELP = `Usage: ai-agent-bridge <command> [options]
 
 Commands:
   init                          Create .bridge-policy.json (allows cwd) and the local data directory
-  submit <task.json>            Validate contract + policy, persist task (no execution)
+  submit <task.json>            Validate contract + policy + filesystem capability, persist task (no execution)
   execute <taskId>              Execute an AUTHORIZED task once (never auto-retries)
   status <taskId>               Print the persisted task
   result <taskId>               Print the persisted result

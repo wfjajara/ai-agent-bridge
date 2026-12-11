@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import test from 'node:test';
-import { createTask, validateTask, MAX_TIMEOUT_MS, MAX_PROMPT_CHARS } from '../src/contracts/task.js';
+import { createTask, validateTask, resolveFilesystemAccess, MAX_TIMEOUT_MS, MAX_PROMPT_CHARS } from '../src/contracts/task.js';
 import { createResult, validateResult, createEvent, validateEvent } from '../src/contracts/result.js';
 import { canTransition, assertTransition, transition, TransitionError } from '../src/contracts/stateMachine.js';
 
@@ -75,6 +75,49 @@ test('state machine allows the happy path and rejects shortcuts', () => {
   const task = validTask();
   transition(task, 'AUTHORIZED');
   assert.equal(task.state, 'AUTHORIZED');
+});
+
+test('filesystem capability defaults to read for legacy tasks without the field', () => {
+  assert.equal(resolveFilesystemAccess(validTask()), 'read');
+  assert.equal(resolveFilesystemAccess({}), 'read');
+  assert.equal(resolveFilesystemAccess({ filesystem: {} }), 'read');
+  assert.equal(resolveFilesystemAccess({ filesystem: { access: 'read_write' } }), 'read_write');
+  assert.equal(resolveFilesystemAccess({ filesystem: { access: 'everything' } }), null);
+  const created = createTask({
+    project_id: 'demo', workspace_dir: WS, operation: 'inspect', prompt: 'hello',
+    authorization: { decision: 'approved', authorized_by: 'tester', authorized_at: '2026-12-11T00:00:00Z' },
+  });
+  assert.equal(created.filesystem.access, 'read');
+  assert.equal(validateTask(created).ok, true);
+  // A legacy-shaped task (no filesystem field at all) still validates.
+  assert.equal(validateTask(validTask()).ok, true);
+});
+
+test('validateTask rejects invalid filesystem.access and malformed approved_capabilities', () => {
+  assert.match(
+    validateTask(validTask({ filesystem: { access: 'everything' } })).errors.join('; '),
+    /filesystem\.access must be/,
+  );
+  assert.match(
+    validateTask(validTask({ filesystem: 'read_write' })).errors.join('; '),
+    /filesystem must be an object/,
+  );
+  assert.equal(validateTask(validTask({ filesystem: { access: 'read' } })).ok, true);
+  assert.equal(validateTask(validTask({ filesystem: { access: 'read_write' } })).ok, true);
+  const badCaps = validTask({
+    authorization: {
+      decision: 'approved', authorized_by: 'x', authorized_at: '2026-12-11T00:00:00Z',
+      approved_capabilities: 'filesystem.read_write',
+    },
+  });
+  assert.match(validateTask(badCaps).errors.join('; '), /approved_capabilities must be an array/);
+  const goodCaps = validTask({
+    authorization: {
+      decision: 'approved', authorized_by: 'x', authorized_at: '2026-12-11T00:00:00Z',
+      approved_capabilities: ['filesystem.read_write'],
+    },
+  });
+  assert.equal(validateTask(goodCaps).ok, true);
 });
 
 test('result and event contracts validate', () => {

@@ -14,9 +14,9 @@
 | Arquivos não rastreados | **Nenhum** |
 | `git diff --cached --exit-code` | `0` (nada staged) |
 | `git diff --exit-code` | **`1` — working tree suja** (ver abaixo) |
-| `git status --short` | ` M docs/DELIVERY-v0.1.md` |
+| `git status --short` | ` M docs/reports/DELIVERY-v0.1.md` |
 
-⚠️ **Anomalia encontrada (não alterada):** `docs/DELIVERY-v0.1.md` tem modificação **não-staged** que não foi feita durante esta verificação — o diff mostra as seções renumeradas/reordenadas com fragmentos duplicados (ex.: `…cancelled2. Principais contratos implementados` e `## , exit 0 não-parseável→…`). Ou seja: o arquivo foi editado por fora entre o commit `a6fb639` e agora. Conforme a instrução de somente leitura, **nada foi restaurado ou limpo** — fica como está para decisão do usuário.
+⚠️ **Anomalia encontrada (não alterada):** `docs/reports/DELIVERY-v0.1.md` tem modificação **não-staged** que não foi feita durante esta verificação — o diff mostra as seções renumeradas/reordenadas com fragmentos duplicados (ex.: `…cancelled2. Principais contratos implementados` e `## , exit 0 não-parseável→…`). Ou seja: o arquivo foi editado por fora entre o commit `a6fb639` e agora. Conforme a instrução de somente leitura, **nada foi restaurado ou limpo** — fica como está para decisão do usuário.
 
 ## 2. AIO Framework — `C:\Users\WFJA\orca\aio-framework`
 
@@ -61,4 +61,4 @@ git ls-files --others --exclude-standard  # → 0 arquivos
 ## 4. Conclusão
 
 - **AIO Framework:** limpo e íntegro — `package.json` e `.gitignore` byte-idênticos ao HEAD, sem modificações, sem staged, sem não-rastreados (excluindo ignorados).
-- **AI-Agent-Bridge:** histórico correto (`638e798` presente, HEAD `a6fb639`), zero remotos, zero não-rastreados, índice limpo — mas a working tree tem **uma** modificação não-staged em `docs/DELIVERY-v0.1.md`, deixada intacta conforme a restrição somente-leitura desta verificação.
+- **AI-Agent-Bridge:** histórico correto (`638e798` presente, HEAD `a6fb639`), zero remotos, zero não-rastreados, índice limpo — mas a working tree tem **uma** modificação não-staged em `docs/reports/DELIVERY-v0.1.md`, deixada intacta conforme a restrição somente-leitura desta verificação.

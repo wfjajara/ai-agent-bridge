@@ -17,8 +17,8 @@ Last updated: 2026-12-11 (first increment).
 | 9 | OpenCodeRunner via `execFile` argv (timeout tree-kill, JSON/NDJSON capture, session extraction, no `--auto`, no retry, `--standalone` + explicit `--agent`) | `src/runners/opencodeRunner.js` |
 | 11 | Filesystem capabilities: declared `filesystem.access` (default `read`, legacy-compatible), specific `filesystem.read_write` approval, policy + execution-time guards, canonical workspace containment | `src/contracts/task.js`, `src/policy/policy.js`, `src/services/taskService.js` |
 | 12 | Effective OpenCode permission enforcement: per-run inline config (`OPENCODE_CONFIG_CONTENT` + `OPENCODE_DISABLE_PROJECT_CONFIG=1`, child env only, no temp files), deny-by-default envelope + hard-deny policies, fail-closed pre-run verification via `debug agents --standalone` | `src/runners/opencodeRunner.js` |
-| 10 | Structured logs (JSONL events per task) + security documentation | `src/services/taskService.js`, `docs/SECURITY.md` |
-| — | TaskService orchestration (submit ? policy ? execute once ? terminal state/result/session/events) | `src/services/taskService.js` |
+| 10 | Structured logs (JSONL events per task) + security documentation | `src/services/taskService.js`, `docs/security/SECURITY-MODEL.md` |
+| — | TaskService orchestration (submit  -  policy  -  execute once  -  terminal state/result/session/events) | `src/services/taskService.js` |
 | — | CLI (`init/submit/execute/status/result/events/list`, exit codes 0/1/2/3) | `src/cli/bridge.js` |
 
 ## Tested (automated, `node --test` — 57/57 passing)
@@ -28,7 +28,7 @@ Last updated: 2026-12-11 (first increment).
 - Store: roundtrips, listing order, unsafe-id rejection, atomic-write cleanliness (`tests/store.test.js`)
 - Runners: MockRunner behaviors incl. abort; OpenCodeRunner argv contract (prompt as single argv, no `--auto`, flags passthrough), session extraction, exit/timeout/abort/unparseable mapping, `OPENCODE_BIN` handling (`tests/runners.test.js`)
 - Service: invalid contract not persisted, policy-denied REJECTED without runner calls, happy path with persisted result+session+event sequence, FAILED/TIMEOUT/UNKNOWN terminals with exactly one runner call, unregistered executor, missing task (`tests/service.test.js`)
-- CLI: init policy, submit?execute?status/result/events roundtrip via mock executor, outside-allowlist submit exits 3 persisted as REJECTED, usage errors exit 2 (`tests/cli.test.js`)
+- CLI: init policy, submit - execute - status/result/events roundtrip via mock executor, outside-allowlist submit exits 3 persisted as REJECTED, usage errors exit 2 (`tests/cli.test.js`)
 - Filesystem capabilities: legacy task without capability stays read; explicit `read` accepted; `read_write` without specific approval denied (policy + service never calls runner); `read_write` with `filesystem.read_write` approval accepted; `edit`+`read` denied; invalid capability/malformed `approved_capabilities` denied; OpenCodeRunner read vs read_write child-env config (deny-edit vs workspace-only edit, shell/push/external/web/subagent denied in both), unverifiable config blocks before run spawn, invalid capability spawns nothing, no temp files and no parent-env/workspace/global-config changes (`tests/contracts.test.js`, `tests/policy.test.js`, `tests/runners.test.js`, `tests/service.test.js`)
 
 ## Verified vs. not verified
@@ -49,7 +49,7 @@ Last updated: 2026-12-11 (first increment).
 
 ## Pending / future (explicitly out of v0.1)
 
-- Relay ChatGPT ? Orca and any external/webhook integration
+- Relay ChatGPT  -  Orca and any external/webhook integration
 - Headless `opencode serve` HTTP adapter (phase 2)
 - Codex / Claude / Grok / Copilot runners
 - Orca supervised-worker adapter (`orca orchestration worker-start/dispatch`)

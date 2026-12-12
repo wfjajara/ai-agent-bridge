@@ -44,7 +44,7 @@ node --test   →  ℹ tests 37 · pass 37 · fail 0
 
 Cobertura: contratos (defaults, rejeições de auth/operação/path/timeout/prompt, máquina de estados), policy (allowlist, traversal `..`, prefixo-irmão, executor/operação/timeout), store (roundtrip, ordem, guard de traversal, atomicidade), runners (mock success/fail/unknown/hang+abort; OpenCode com spawner fake: argv exato com prompt contendo metacaractere como argumento único, flags de sessão/modelo/agent, mapeamentos de erro/timeout/abort/unknown, `OPENCODE_BIN`), service (contrato inválido não persiste, negado nunca chama runner, happy path com sessão/eventos persistidos, FAILED em exatamente 1 call, TIMEOUT, UNKNOWN, executor não registrado), CLI (init/submit/execute/status/result/events ponta a ponta via subprocesso em diretório temporário, submit negado → exit 3 persistido `REJECTED`, uso inválido → exit 2).
 
-**Falhas:** nenhuma na suíte automatizada. Limitações conhecidas estão documentadas em `docs/IMPLEMENTATION-STATUS.md` (controllers de cancelamento só em memória no processo; store sem locking — premissa single-process; `authorized_at` validado por formato, sem janela de expiração; resolução de path lexical, sem chase de symlink/realpath).
+**Falhas:** nenhuma na suíte automatizada. Limitações conhecidas estão documentadas em `docs/operations/IMPLEMENTATION-STATUS.md` (controllers de cancelamento só em memória no processo; store sem locking — premissa single-process; `authorized_at` validado por formato, sem janela de expiração; resolução de path lexical, sem chase de symlink/realpath).
 
 ## 5. Estado do Git local
 

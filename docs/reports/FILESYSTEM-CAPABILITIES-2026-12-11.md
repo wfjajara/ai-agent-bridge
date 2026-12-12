@@ -4,7 +4,7 @@
 
 ## 1. Arquivos alterados (14)
 
-`src/contracts/task.js`, `src/policy/policy.js`, `src/runners/opencodeRunner.js`, `src/runners/mockRunner.js`, `src/services/taskService.js`, `src/cli/bridge.js` (1 linha de HELP), `tests/contracts.test.js`, `tests/policy.test.js`, `tests/runners.test.js`, `tests/service.test.js`, `docs/SECURITY.md`, `docs/ARCHITECTURE.md`, `docs/IMPLEMENTATION-STATUS.md`, `README.md` (estes 4 também convertidos de cp1252 → UTF-8, sem mudança de conteúdo além dos travessões).
+`src/contracts/task.js`, `src/policy/policy.js`, `src/runners/opencodeRunner.js`, `src/runners/mockRunner.js`, `src/services/taskService.js`, `src/cli/bridge.js` (1 linha de HELP), `tests/contracts.test.js`, `tests/policy.test.js`, `tests/runners.test.js`, `tests/service.test.js`, `docs/security/SECURITY-MODEL.md`, `docs/architecture/ARCHITECTURE.md`, `docs/operations/IMPLEMENTATION-STATUS.md`, `README.md` (estes 4 também convertidos de cp1252 → UTF-8, sem mudança de conteúdo além dos travessões).
 
 ## 2. Mudanças implementadas
 

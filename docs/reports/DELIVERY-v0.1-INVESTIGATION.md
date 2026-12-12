@@ -1,15 +1,15 @@
-﻿# Investigação Documental — `docs/DELIVERY-v0.1.md` (AI-Agent-Bridge)
+﻿# Investigação Documental — `docs/reports/DELIVERY-v0.1.md` (AI-Agent-Bridge)
 
 - **Data:** 2026-12-11
 - **Modo:** somente leitura — nenhum arquivo foi editado, restaurado, descartado ou commitado durante a investigação; o `aio-framework` não foi tocado e nenhum remoto foi configurado.
 
-## 1. Diff completo (`git diff -- docs/DELIVERY-v0.1.md`)
+## 1. Diff completo (`git diff -- docs/reports/DELIVERY-v0.1.md`)
 
 ```diff
-diff --git a/docs/DELIVERY-v0.1.md b/docs/DELIVERY-v0.1.md
+diff --git a/docs/reports/DELIVERY-v0.1.md b/docs/reports/DELIVERY-v0.1.md
 index 4449197..d96f0b1 100644
---- a/docs/DELIVERY-v0.1.md
-+++ b/docs/DELIVERY-v0.1.md
+--- a/docs/reports/DELIVERY-v0.1.md
++++ b/docs/reports/DELIVERY-v0.1.md
 @@ -24,7 +24,9 @@ AI-Agent-Bridge/
  ÔööÔöÇÔöÇ tests/        contracts ┬À policy ┬À store ┬À runners ┬À service ┬À cli (.test.js)
  ```
@@ -35,7 +35,7 @@ index 4449197..d96f0b1 100644
 
 ```
 
-## 2. Histórico das últimas alterações (`git log -5 --oneline -- docs/DELIVERY-v0.1.md`)
+## 2. Histórico das últimas alterações (`git log -5 --oneline -- docs/reports/DELIVERY-v0.1.md`)
 
 ```text
 a6fb639 docs: add v0.1 delivery report
@@ -44,7 +44,7 @@ a6fb639 docs: add v0.1 delivery report
 
 Um único commit na história do arquivo — o que o criou. A alteração atual é exclusivamente de working tree (não-staged), posterior a esse commit.
 
-## 3. Conteúdo atual do documento (`Get-Content docs/DELIVERY-v0.1.md -Raw`)
+## 3. Conteúdo atual do documento (`Get-Content docs/reports/DELIVERY-v0.1.md -Raw`)
 
 ```markdown
 # AI Agent Bridge v0.1 — Relatório de Entrega
@@ -93,7 +93,7 @@ node --test   →  ℹ tests 37 · pass 37 · fail 0
 
 Cobertura: contratos (defaults, rejeições de auth/operação/path/timeout/prompt, máquina de estados), policy (allowlist, traversal `..`, prefixo-irmão, executor/operação/timeout), store (roundtrip, ordem, guard de traversal, atomicidade), runners (mock success/fail/unknown/hang+abort; OpenCode com spawner fake: argv exato com prompt contendo metacaractere como argumento único, flags de sessão/modelo/agent, mapeamentos de erro/timeout/abort/unknown, `OPENCODE_BIN`), service (contrato inválido não persiste, negado nunca chama runner, happy path com sessão/eventos persistidos, FAILED em exatamente 1 call, TIMEOUT, UNKNOWN, executor não registrado), CLI (init/submit/execute/status/result/events ponta a ponta via subprocesso em diretório temporário, submit negado → exit 3 persistido `REJECTED`, uso inválido → exit 2).
 
-**Falhas:** nenhuma na suíte automatizada. Limitações conhecidas estão documentadas em `docs/IMPLEMENTATION-STATUS.md` (controllers de cancelamento só em memória no processo; store sem locking — premissa single-process; `authorized_at` validado por formato, sem janela de expiração; resolução de path lexical, sem chase de symlink/realpath).
+**Falhas:** nenhuma na suíte automatizada. Limitações conhecidas estão documentadas em `docs/operations/IMPLEMENTATION-STATUS.md` (controllers de cancelamento só em memória no processo; store sem locking — premissa single-process; `authorized_at` validado por formato, sem janela de expiração; resolução de path lexical, sem chase de symlink/realpath).
 
 ## 5. Estado do Git local
 
@@ -137,7 +137,7 @@ Um único hunk (linhas 24–37 na versão atual). Nada fora dele mudou:
 
 Como o diff **não adiciona nenhuma informação nova** (só reordena/quebra o que já está no HEAD), a correção preservadora é:
 
-- **Opção A (recomendada):** restaurar a versão do HEAD — `git checkout -- docs/DELIVERY-v0.1.md` (ou `git restore`). Resultado: documento íntegro, zero perda, porque todo o conteúdo válido já está commitado.
+- **Opção A (recomendada):** restaurar a versão do HEAD — `git checkout -- docs/reports/DELIVERY-v0.1.md` (ou `git restore`). Resultado: documento íntegro, zero perda, porque todo o conteúdo válido já está commitado.
 - **Opção B (manual, se quiser manter uma edição):** (1) remover o bloco `## 3…` inserido antes dos bullets; (2) restaurar o heading `## 2. Principais contratos implementados` antes dos bullets; (3) recolocar o parágrafo completo da seção 3 **depois** dos bullets, reunindo as duas metades (`…`cancelled`, exit 0 não-parseável→`unknown` — **sem repetição automática**.`) e apagar a linha-fragmento `## , exit 0…`.
 
 ---

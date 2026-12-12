@@ -24,7 +24,7 @@ Environment:
   BRIDGE_POLICY_PATH Policy file (default: ./.bridge-policy.json if present)
   OPENCODE_BIN       OpenCode executable path/name (default: opencode)
 
-Exit codes: 0 ok · 1 execution finished non-completed · 2 usage/validation/not-found · 3 policy denied on submit`;
+Exit codes: 0 ok | 1 execution finished non-completed | 2 usage/validation/not-found | 3 policy denied on submit`;
 
 function loadPolicy(cwd) {
   const policyPath = process.env.BRIDGE_POLICY_PATH || path.join(cwd, '.bridge-policy.json');

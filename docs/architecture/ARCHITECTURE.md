@@ -54,7 +54,7 @@ cli:       bridge.js (init/submit/execute/status/result/events/list; env BRIDGE_
 | `authorization.authorized_at` | ISO-8601 date-time |
 | `authorization.approved_capabilities` | optional array of capability strings; only specific names count (e.g. `"filesystem.read_write"`) |
 
-Result contract: `{ result_version, task_id, executor, status, output, error, exit_code, session_id, started_at, finished_at }` with `status ? succeeded|failed|timeout|cancelled|unknown`.
+Result contract: `{ result_version, task_id, executor, status, output, error, exit_code, session_id, started_at, finished_at }` with `status  -  succeeded|failed|timeout|cancelled|unknown`.
 Event contract: `{ contract_version, task_id, type, at, payload }`, types `task.created|authorized|rejected|started|completed|failed|timeout|unknown|cancelled` (append-only JSONL per task).
 
 ## State machine
@@ -94,7 +94,7 @@ Writes are atomic (temp file + rename); ids are validated against path traversal
 
 ```js
 // ctx: { task, filesystemAccess, workspaceDir, sessionId|null, signal, timeoutMs }
-// res: { status, output, error?, exitCode?, sessionId? }
+// res: { status, output, error - , exitCode - , sessionId -  }
 run(ctx) -> Promise<res>
 ```
 
@@ -109,7 +109,7 @@ empirical `debug config/agents` probes):
 
 - Invocation: `opencode run --format json --standalone --agent <agent> [--session <id>] [--model <provider/model>] [--] <prompt>` via `execFile` argv arrays — **never a shell**, **never `--auto`**. `--standalone` (private server per process) is required so the per-run env config is actually loaded; the shared background service ignores env changes made after it started (probed: markers absent without, present with). `--agent` is always explicit (`executor_options.agent` or `build`) so a widened `default_agent` is never inherited silently.
 - Per-run effective config (child env only, no temp files, parent env untouched): `OPENCODE_CONFIG_CONTENT` = bridge-generated `{permissions, policies, agents}` and `OPENCODE_DISABLE_PROJECT_CONFIG=1` (probed: project `opencode.json` agent rules disappear from the effective list). Inherited `OPENCODE_CONFIG*` vars are replaced for the child. Inline content is the highest-precedence user/project source in 2.4.5: its agent rules append after global/project agent rules (probed with a conflicting project allow — env deny came later and won by last-match).
-- Rule envelope (same list at top level — applies to every agent — and under `agents.<effectiveAgent>.permissions`): `*:* deny` first, then `read/glob/grep * allow`; in `read_write` also `edit * allow`, followed by absolute-path denies (`/*`, `?:/*`), workspace re-allows (`<workspace>`, `<workspace>/*`), and `../*` denies; `.env*` read/edit denies (`.env.example` allowed) in both; finally explicit denies for `external_directory`, `shell` (both capabilities — write never grants shell/push/delete), `webfetch`, `websearch`, `subagent`, `skill`, `question`, `generate_image`, `execute`. Matching `tool.use` hard-deny policies + `mcp.use`/`skill.use` denies ride along (policies only ever tighten).
+- Rule envelope (same list at top level — applies to every agent — and under `agents.<effectiveAgent>.permissions`): `*:* deny` first, then `read/glob/grep * allow`; in `read_write` also `edit * allow`, followed by absolute-path denies (`/*`, ` - :/*`), workspace re-allows (`<workspace>`, `<workspace>/*`), and `../*` denies; `.env*` read/edit denies (`.env.example` allowed) in both; finally explicit denies for `external_directory`, `shell` (both capabilities — write never grants shell/push/delete), `webfetch`, `websearch`, `subagent`, `skill`, `question`, `generate_image`, `execute`. Matching `tool.use` hard-deny policies + `mcp.use`/`skill.use` denies ride along (policies only ever tighten).
 - Pre-run verification (fail closed): the runner spawns `debug agents --standalone` with the identical binary/env/cwd, parses the effective merged permissions of the selected agent, and evaluates last-match probes (shell/push/`rm`, external dir, web, subagent, `.env`, `../` escape, absolute outside path, workspace edit in read vs read_write, …). Missing agent, spawn error, timeout or any unexpected allow/ask blocks the run before the model is called. Opt-out exists only as an embedder constructor flag (`verifyConfig: false`); the CLI always verifies.
 - Binary resolution: `OPENCODE_BIN` env (single executable path/name, no shell splitting) or `opencode` on PATH.
 - Capture: stdout capped at `limits.max_output_bytes`, stderr capped at 64 KiB, both secret-redacted; timeout/abort kills the process tree (Windows `taskkill /T /F`, POSIX process-group SIGKILL).
@@ -118,4 +118,4 @@ empirical `debug config/agents` probes):
 
 ## Extension points (future, not in v0.1)
 
-Relay ChatGPT?Orca, external webhooks, headless serve adapter (`opencode serve` HTTP API), Codex/Claude/Grok/Copilot runners, Orca supervised-worker adapter (`orca orchestration worker-start/dispatch`), and policy expiry windows — all behind the same Runner/contract surface.
+Relay ChatGPT - Orca, external webhooks, headless serve adapter (`opencode serve` HTTP API), Codex/Claude/Grok/Copilot runners, Orca supervised-worker adapter (`orca orchestration worker-start/dispatch`), and policy expiry windows — all behind the same Runner/contract surface.

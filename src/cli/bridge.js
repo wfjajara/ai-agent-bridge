@@ -18,6 +18,7 @@ Commands:
   result <taskId>               Print the persisted result
   events <taskId>               Print task events as JSON
   list                          List tasks
+  reconcile [--older-than-ms N] Mark orphaned RUNNING tasks as UNKNOWN (no retry)
 
 Environment:
   BRIDGE_DATA_DIR    Data directory (default: ./.bridge-data)
@@ -35,6 +36,7 @@ function loadPolicy(cwd) {
       executors: raw.executors || ['opencode', 'mock'],
       operations: raw.operations || ['inspect', 'run_tests', 'edit', 'custom'],
       maxTimeoutMs: raw.maxTimeoutMs || 900000,
+      maxAuthAgeMs: raw.maxAuthAgeMs ?? null,
     });
   }
   return createPolicy({ allowedDirs: [cwd] });
@@ -71,6 +73,7 @@ async function main(argv) {
           executors: ['opencode', 'mock'],
           operations: ['inspect', 'run_tests', 'edit', 'custom'],
           maxTimeoutMs: 900000,
+          maxAuthAgeMs: null,
         };
         fs.writeFileSync(policyPath, `${JSON.stringify(policy, null, 2)}\n`, 'utf8');
         console.log(`wrote ${policyPath}`);
@@ -122,6 +125,14 @@ async function main(argv) {
 
     if (command === 'list') {
       console.log(JSON.stringify(service.listTasks(), null, 2));
+      return 0;
+    }
+
+    if (command === 'reconcile') {
+      const idx = rest.indexOf('--older-than-ms');
+      const olderThanMs = idx >= 0 ? Number(rest[idx + 1] || 0) : 0;
+      const out = service.reconcile({ olderThanMs: Number.isFinite(olderThanMs) ? olderThanMs : 0 });
+      console.log(JSON.stringify({ reconciled: out.reconciled.map((t) => ({ task_id: t.id, state: t.state })) }, null, 2));
       return 0;
     }
 

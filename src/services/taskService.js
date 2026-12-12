@@ -95,6 +95,41 @@ export class TaskService {
     return this.store.listTasks();
   }
 
+  /**
+   * Reconcile orphaned RUNNING tasks (e.g. process died mid-execution).
+   * Marks them UNKNOWN with a reconciliation event/result. Never retries.
+   */
+  reconcile({ olderThanMs = 0, now = new Date() } = {}) {
+    const tasks = this.store.listTasks().filter((t) => t.state === 'RUNNING');
+    const reconciled = [];
+    for (const task of tasks) {
+      const updatedAt = Date.parse(task.updated_at || task.created_at || 0);
+      const ageMs = Date.now() - (Number.isNaN(updatedAt) ? 0 : updatedAt);
+      if (ageMs < olderThanMs) continue;
+      transition(task, 'UNKNOWN');
+      this.store.saveTask(task);
+      const existing = this.store.getResult(task.id);
+      if (!existing) {
+        const result = createResult({
+          taskId: task.id,
+          executor: task.executor,
+          status: 'unknown',
+          output: '',
+          error: 'reconciled: task was RUNNING but no owning process is known (orphaned)',
+          exitCode: null,
+          sessionId: (this.store.getSession(task.id) || {}).session_id || null,
+          startedAt: task.updated_at || task.created_at || now.toISOString(),
+          finishedAt: now.toISOString(),
+        });
+        this.store.saveResult(result);
+      }
+      this._event(task, 'task.reconciled', { reason: 'orphaned_running', age_ms: ageMs });
+      this._event(task, TERMINAL_EVENT.UNKNOWN, { status: 'unknown', exit_code: null, session_id: (this.store.getSession(task.id) || {}).session_id || null });
+      reconciled.push(task);
+    }
+    return { reconciled };
+  }
+
   getResult(taskId) {
     this.getTask(taskId);
     return this.store.getResult(taskId);

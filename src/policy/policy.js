@@ -3,6 +3,7 @@ import path from 'node:path';
 import { resolveFilesystemAccess, FILESYSTEM_READ_WRITE_CAPABILITY } from '../contracts/task.js';
 
 export const DEFAULT_MAX_TIMEOUT_MS = 900000;
+export const DEFAULT_MAX_AUTH_AGE_MS = null; // null = no expiry enforcement (backward compat)
 
 export function isWithinDir(root, target) {
   const resolvedRoot = path.resolve(root);
@@ -54,12 +55,14 @@ export function createPolicy({
   executors = ['opencode', 'mock'],
   operations = ['inspect', 'run_tests', 'edit', 'custom'],
   maxTimeoutMs = DEFAULT_MAX_TIMEOUT_MS,
+  maxAuthAgeMs = DEFAULT_MAX_AUTH_AGE_MS,
 } = {}) {
   return {
     allowedDirs: allowedDirs.map((d) => path.resolve(d)),
     executors: [...executors],
     operations: [...operations],
     maxTimeoutMs,
+    maxAuthAgeMs: (maxAuthAgeMs === null || maxAuthAgeMs === undefined) ? null : Number(maxAuthAgeMs),
   };
 }
 
@@ -78,6 +81,13 @@ export function evaluateTask(task, policy) {
   }
   if (!auth.authorized_at || Number.isNaN(Date.parse(auth.authorized_at))) {
     reasons.push('authorization.authorized_at is missing or invalid');
+  } else if (policy.maxAuthAgeMs !== null && policy.maxAuthAgeMs !== undefined) {
+    const ageMs = Date.now() - Date.parse(auth.authorized_at);
+    if (ageMs < 0) {
+      reasons.push('authorization.authorized_at is in the future');
+    } else if (ageMs > policy.maxAuthAgeMs) {
+      reasons.push(`authorization is expired (age ${ageMs}ms exceeds policy maxAuthAgeMs ${policy.maxAuthAgeMs})`);
+    }
   }
   if (auth.approved_capabilities !== undefined
     && (!Array.isArray(auth.approved_capabilities)

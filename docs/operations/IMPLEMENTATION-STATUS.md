@@ -39,9 +39,9 @@ Last updated: 2026-12-11 (first increment).
 
 ## Known limitations (v0.1)
 
-- Cancellation only works while the bridge process holds the AbortController in memory; persisted RUNNING tasks from a dead process are not resumed automatically.
-- Store has no locking: concurrent bridge processes writing the same task file can race (single-process assumption).
-- Authorization expiry windows are not enforced (presence/format of `authorized_at` only).
+- Cancellation only works while the bridge process holds the AbortController in memory. Orphaned RUNNING tasks can be reconciled to UNKNOWN via `TaskService.reconcile()` / CLI `reconcile` (no auto-resume, no retry).
+- Store uses advisory per-task lockfiles to reduce concurrent write races (single-process assumption remains for higher-level orchestration).
+- Authorization expiry windows are enforceable via policy `maxAuthAgeMs` (opt-in; default null keeps backward compatibility).
 - Workspace containment canonicalizes through the nearest existing ancestor (realpath); non-existent remainders and hard links are lexical/residual (see SECURITY.md). OpenCode-side confinement depends on its own path normalization for relative resources.
 - Shell is denied in both filesystem capabilities, so `run_tests` cannot execute commands through the OpenCode shell tool in this increment.
 - Managed system/Console OpenCode config outranks the bridge envelope and cannot be rewritten by it; the pre-run verification detects widening of probed actions and blocks, but exotic unprobed patterns remain a residual risk. Plugins from the user's global config are trusted local code, not sandboxed.

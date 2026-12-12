@@ -8,13 +8,20 @@ All notable changes to this project will be documented in this file.
 - `scripts/verify.mjs` smoke/structure verification.
 - CI workflow (GitHub Actions) running tests on push/PR.
 - `.editorconfig`, `.nvmrc`, `CONTRIBUTING.md`, `LICENSE`.
+- `TaskService.reconcile()` + CLI `reconcile` command for orphaned RUNNING tasks.
+- Policy `maxAuthAgeMs` (opt-in auth expiry enforcement).
+- Store advisory lock per task to reduce concurrent write races.
+- `tests/hardening.test.js`.
 
 ### Changed
 - README restructured; links updated to new docs layout.
 - `.env.example` narrowed to variables actually used by the bridge.
+- CLI init policy template includes `maxAuthAgeMs`.
 
 ### Fixed
 - Mojibake/encoding issues in README and status/CLI text.
+- Orphaned RUNNING tasks can now be reconciled to UNKNOWN (no retry).
+- Authorization expiry can now be enforced when `maxAuthAgeMs` is configured.
 
 ## [0.1.0] - 2026-12-11
 ### Added

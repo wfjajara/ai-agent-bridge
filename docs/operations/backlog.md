@@ -1,22 +1,26 @@
 # Backlog / pend?ncias ? ai-agent-bridge
 
-Status: **aberto** (invent?rio 2026-12-12). Itens n?o resolvidos neste ciclo; estruturar antes, corrigir em stories separadas.
+Status: **atualizado** (invent?rio 2026-12-12, corre??es aplicadas no mesmo ciclo). 
 
-## Produto / runtime (pendente)
-- [ ] **E2E real OpenCode**: executar run real contra bin?rio/provider (consome cota) para confirmar confinamento end-to-end al?m da verifica??o de config efetiva.
-- [ ] **Orca adapter**: runner/adapter para supervis?o Orca (`worker-start/dispatch`) ? fora do v0.1 por design.
-- [ ] **Bin global-link**: verificar comportamento de instala??o/global link do `bin` (`ai-agent-bridge`).
-- [ ] **Store lock**: evitar race em escrita concorrente no mesmo task file (assun??o single-process hoje).
-- [ ] **RUNNING ?rf?o**: definir retomada/limpeza para task RUNNING persistida de processo morto.
-- [ ] **Cancelamento persistente**: cancelamento s? funciona com AbortController em mem?ria.
-- [ ] **Expira??o de autoriza??o**: `authorized_at` s? validado por presen?a/formato; sem janela de expira??o.
-- [ ] **Escopo de capability**: al?m de filesystem read/read_write.
+## Corrigido nesta rodada
+- [x] **Store lock**: lock advisory por task (`.locks/<id>.lock`, stale timeout) em save/append para reduzir race de escrita concorrente. (`src/store/store.js`, teste `tests/hardening.test.js`)
+- [x] **RUNNING ?rf?o / reconcile**: `TaskService.reconcile()` + comando CLI `reconcile [--older-than-ms N]` marca RUNNING ?rf?o como `UNKNOWN` com evento `task.reconciled` e resultado persistido (sem retry). (`src/services/taskService.js`, `src/cli/bridge.js`)
+- [x] **Expira??o de autoriza??o**: pol?tica suporta `maxAuthAgeMs` (opt-in, default `null` = compat?vel); quando configurado, nega autoriza??o expirada/futura. (`src/policy/policy.js`, `src/cli/bridge.js`)
+- [x] **Contrato de evento**: adicionado `task.reconciled` a `EVENT_TYPES`. (`src/contracts/result.js`)
+- [x] **Bin global-link (verifica??o)**: `npm link --dry-run` OK; `node src/cli/bridge.js --help` OK; shebang presente. Instala??o global real n?o executada para n?o poluir ambiente.
+- [x] **Higiene/estrutura**: docs taxonomy, env baseline, CI, verify script, .env.example alinhado, mojibake corrigido.
 
-## Qualidade / manuten??o (pendente)
-- [ ] CI (GitHub Actions) ? workflow adicionado nesta estrutura??o; confirmar primeira execu??o verde no GitHub.
-- [ ] Lint/format/typecheck (opcional; projeto ? zero-deps por design).
-- [ ] Pol?tica de release/versionamento (CHANGELOG iniciado; definir cadence).
+## Produto / runtime (pendente ? requer decis?o/escopo)
+- [ ] **E2E real OpenCode**: executar run real contra bin?rio/provider (consome cota). Bloqueio: requer cota/provider e aprova??o expl?cita para consumir quota. Bin?rio presente (`opencode v2.5.1`).
+- [ ] **Orca adapter**: runner/adapter para supervis?o Orca (`worker-start/dispatch`) ? feature nova, fora do v0.1 por design; definir contrato antes de implementar.
+- [ ] **Cancelamento cross-process**: reconcile cobre ?rf?os; cancelamento de processo vivo cross-process ainda exigiria sinaliza??o persistente (flag file/IPC).
+- [ ] **Escopo de capability**: al?m de filesystem read/read_write (ex.: rede, comandos espec?ficos) ? requer modelagem de threat model.
 
-## Observa??es
-- Testes unit?rios: 57/57 passando (baseline 2026-12-12, `node --test`).
-- Nenhum item acima foi corrigido nesta mudan?a de estrutura.
+## Qualidade / opera??o (pendente)
+- [ ] **CI no GitHub**: workflow criado; confirmar primeira execu??o verde no remoto.
+- [ ] **Lint/format/typecheck**: opcional (projeto zero-deps). Avaliar `node --check`/tsc `--checkJs`.
+- [ ] **Pol?tica de release/versionamento**: CHANGELOG iniciado; definir cadence/tag.
+
+## Baseline
+- 2026-12-12: 63/63 testes passando (`npm test`), `node scripts/verify.mjs` OK, Node v26.13.1, Windows 10.
+- Corre??es aplicadas sem mudan?a de contrato de produto (backward compatible).

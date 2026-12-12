@@ -10,6 +10,7 @@ export const EVENT_TYPES = [
   'task.timeout',
   'task.unknown',
   'task.cancelled',
+  'task.reconciled',
 ];
 
 export function createResult({

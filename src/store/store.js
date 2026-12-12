@@ -8,16 +8,62 @@ function assertSafeId(id, label) {
 }
 
 export class FileStore {
-  constructor(dataDir) {
+  constructor(dataDir, { lockTimeoutMs = 5000, lockStaleMs = 30000 } = {}) {
     this.dataDir = path.resolve(dataDir);
     this.tasksDir = path.join(this.dataDir, 'tasks');
     this.resultsDir = path.join(this.dataDir, 'results');
     this.eventsDir = path.join(this.dataDir, 'events');
     this.sessionsDir = path.join(this.dataDir, 'sessions');
+    this.locksDir = path.join(this.dataDir, '.locks');
+    this.lockTimeoutMs = lockTimeoutMs;
+    this.lockStaleMs = lockStaleMs;
   }
 
   _ensure(dir) {
     fs.mkdirSync(dir, { recursive: true });
+  }
+
+  _lockPath(taskId) {
+    assertSafeId(taskId, 'task id');
+    return path.join(this.locksDir, `${taskId}.lock`);
+  }
+
+  _acquireLock(taskId) {
+    this._ensure(this.locksDir);
+    const lockPath = this._lockPath(taskId);
+    const started = Date.now();
+    for (;;) {
+      try {
+        fs.mkdirSync(lockPath);
+        try { fs.writeFileSync(path.join(lockPath, 'owner.json'), JSON.stringify({ pid: process.pid, at: new Date().toISOString() })); } catch {}
+        return lockPath;
+      } catch (err) {
+        if (err && err.code === 'EEXIST') {
+          try {
+            const stat = fs.statSync(lockPath);
+            if (Date.now() - stat.mtimeMs > this.lockStaleMs) {
+              try { fs.rmSync(lockPath, { recursive: true, force: true }); } catch {}
+              continue;
+            }
+          } catch {}
+          if (Date.now() - started > this.lockTimeoutMs) {
+            throw new Error(`timeout acquiring store lock for task ${taskId}`);
+          }
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+          continue;
+        }
+        throw err;
+      }
+    }
+  }
+
+  _releaseLock(lockPath) {
+    try { fs.rmSync(lockPath, { recursive: true, force: true }); } catch {}
+  }
+
+  _withLock(taskId, fn) {
+    const lockPath = this._acquireLock(taskId);
+    try { return fn(); } finally { this._releaseLock(lockPath); }
   }
 
   _writeJsonAtomic(filePath, value) {
@@ -38,8 +84,10 @@ export class FileStore {
 
   saveTask(task) {
     assertSafeId(task.id, 'task id');
-    this._writeJsonAtomic(path.join(this.tasksDir, `${task.id}.json`), task);
-    return task;
+    return this._withLock(task.id, () => {
+      this._writeJsonAtomic(path.join(this.tasksDir, `${task.id}.json`), task);
+      return task;
+    });
   }
 
   getTask(id) {
@@ -58,8 +106,10 @@ export class FileStore {
 
   saveResult(result) {
     assertSafeId(result.task_id, 'task id');
-    this._writeJsonAtomic(path.join(this.resultsDir, `${result.task_id}.json`), result);
-    return result;
+    return this._withLock(result.task_id, () => {
+      this._writeJsonAtomic(path.join(this.resultsDir, `${result.task_id}.json`), result);
+      return result;
+    });
   }
 
   getResult(taskId) {
@@ -69,9 +119,11 @@ export class FileStore {
 
   appendEvent(event) {
     assertSafeId(event.task_id, 'task id');
-    this._ensure(this.eventsDir);
-    fs.appendFileSync(path.join(this.eventsDir, `${event.task_id}.jsonl`), `${JSON.stringify(event)}\n`, 'utf8');
-    return event;
+    return this._withLock(event.task_id, () => {
+      this._ensure(this.eventsDir);
+      fs.appendFileSync(path.join(this.eventsDir, `${event.task_id}.jsonl`), `${JSON.stringify(event)}\n`, 'utf8');
+      return event;
+    });
   }
 
   listEvents(taskId) {
@@ -86,14 +138,16 @@ export class FileStore {
 
   saveSession(taskId, session) {
     assertSafeId(taskId, 'task id');
-    const record = {
-      task_id: taskId,
-      executor: session.executor,
-      session_id: session.session_id,
-      updated_at: new Date().toISOString(),
-    };
-    this._writeJsonAtomic(path.join(this.sessionsDir, `${taskId}.json`), record);
-    return record;
+    return this._withLock(taskId, () => {
+      const record = {
+        task_id: taskId,
+        executor: session.executor,
+        session_id: session.session_id,
+        updated_at: new Date().toISOString(),
+      };
+      this._writeJsonAtomic(path.join(this.sessionsDir, `${taskId}.json`), record);
+      return record;
+    });
   }
 
   getSession(taskId) {

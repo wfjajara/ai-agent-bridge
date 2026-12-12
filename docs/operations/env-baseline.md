@@ -1,24 +1,31 @@
-# Environment baseline ? ai-agent-bridge
+# Environment baseline — ai-agent-bridge
 
-## Vari?veis usadas pelo projeto
+## Variáveis usadas pelo projeto
 
-| Vari?vel | Obrigat?ria | Default | Efeito |
+| Variável | Obrigatória | Default | Efeito |
 |---|---|---:|---|
-| `BRIDGE_DATA_DIR` | n?o | `./.bridge-data` | Diret?rio de persist?ncia local (tasks/results/events/sessions) |
-| `BRIDGE_POLICY_PATH` | n?o | `./.bridge-policy.json` (se existir) | Policy file carregada pelo CLI |
-| `OPENCODE_BIN` | n?o | `opencode` | Caminho/nome do bin?rio OpenCode usado pelo `OpenCodeRunner` |
+| `BRIDGE_DATA_DIR` | não | `./.bridge-data` | Diretório de persistência local (tasks/results/events/sessions) |
+| `BRIDGE_POLICY_PATH` | não | `./.bridge-policy.json` (se existir) | Policy file carregada pelo CLI |
+| `OPENCODE_BIN` | não | `opencode` | Caminho/nome do binário OpenCode usado pelo `OpenCodeRunner` |
 
-## Vari?veis N?O usadas pelo projeto
+## Variáveis internas (definidas pelo runner — não definir manualmente)
 
-O `.env.example` anterior continha chaves gen?ricas do template AIOX (LLMs, Supabase, ClickUp, Sentry, Railway, Vercel etc.). **N?o s?o lidas pelo ai-agent-bridge.** N?o configure segredos aqui sem necessidade.
+| Variável | Efeito |
+|---|---|
+| `OPENCODE_CONFIG_CONTENT` | Envelope de permissões efetivas montado pelo `OpenCodeRunner` por execução (somente no env do processo filho) |
+| `OPENCODE_DISABLE_PROJECT_CONFIG=1` | Ignora config de projeto do OpenCode durante runs do bridge (somente processo filho) |
+
+## Variáveis NÃO usadas pelo projeto
+
+O `.env.example` anterior continha chaves genéricas do template AIOX (LLMs, Supabase, ClickUp, Sentry, Railway, Vercel etc.). **Não são lidas pelo ai-agent-bridge.** Não configure segredos aqui sem necessidade.
 
 ## Arquivos locais
 
-- `.env` ? local, **gitignored**, n?o commitar. Manter apenas valores necess?rios.
-- `.env.example` ? template m?nimo do projeto (este baseline ? a fonte de verdade).
-- `.bridge-policy.json` ? gerado por `node src/cli/bridge.js init` (allowlist local; revisar antes de aprovar tarefas).
-- `.bridge-data/` ? dados locais de execu??o (gitignored).
+- `.env` — local e **não é carregado automaticamente** pelo bridge (zero deps, sem dotenv): exporte as variáveis no shell; é gitignored, não commitar.
+- `.env.example` — template mínimo do projeto (este baseline — a fonte de verdade).
+- `.bridge-policy.json` — gerado por `node src/cli/bridge.js init` (allowlist local; revisar antes de aprovar tarefas).
+- `.bridge-data/` — dados locais de execução (gitignored).
 
-## Perfil de m?quina
+## Perfil de máquina
 
-Caminhos/ambiente desta m?quina: ver `C:\Users\WFJA\orca\projects\aio-setup-playbook\profiles\wfjajara-windows.md` (fonte ?nica de perfil).
+Caminhos/ambiente desta máquina: ver `C:\Users\WFJA\orca\projects\aio-setup-playbook\profiles\wfjajara-windows.md` (fonte única de perfil).

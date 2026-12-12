@@ -4,13 +4,24 @@ node_modules/
 
 # Environment & Secrets (AIOX)
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 *.key
 *.pem
-
-# Dependencies (AIOX)
-node_modules
+# Credential files that must never be committed accidentally
+.npmrc
+id_rsa*
+*.p12
+*.pfx
+.netrc
+.git-credentials
+.aws/
+credentials.json
+secrets.json
+*service-account*.json
+.envrc
+*.kdbx
+*.token
 
 # Build & Logs (AIOX)
 dist/

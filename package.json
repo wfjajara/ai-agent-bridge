@@ -8,7 +8,8 @@
     "ai-agent-bridge": "./src/cli/bridge.js"
   },
   "scripts": {
-    "test": "node --test tests/"
+    "test": "node --test tests/",
+    "verify": "node scripts/verify.mjs"
   },
   "engines": {
     "node": ">=20"

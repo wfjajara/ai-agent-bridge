@@ -32,7 +32,7 @@ runners:   runner.js (interface + redaction/session-id helpers)
            mockRunner.js (deterministic success/fail/unknown/hang behaviors)
            opencodeRunner.js (execFile argv, timeout tree-kill, JSON/NDJSON capture)
 services:  taskService.js (submit -> policy -> AUTHORIZED/REJECTED -> execute once -> terminal state)
-cli:       bridge.js (init/submit/execute/status/result/events/list; env BRIDGE_DATA_DIR, BRIDGE_POLICY_PATH, OPENCODE_BIN)
+cli:       bridge.js (init/submit/execute/status/result/events/list/reconcile; env BRIDGE_DATA_DIR, BRIDGE_POLICY_PATH, OPENCODE_BIN)
 ```
 
 ## Task contract (v1.0) — required fields
@@ -55,7 +55,7 @@ cli:       bridge.js (init/submit/execute/status/result/events/list; env BRIDGE_
 | `authorization.approved_capabilities` | optional array of capability strings; only specific names count (e.g. `"filesystem.read_write"`) |
 
 Result contract: `{ result_version, task_id, executor, status, output, error, exit_code, session_id, started_at, finished_at }` with `status  -  succeeded|failed|timeout|cancelled|unknown`.
-Event contract: `{ contract_version, task_id, type, at, payload }`, types `task.created|authorized|rejected|started|completed|failed|timeout|unknown|cancelled` (append-only JSONL per task).
+Event contract: `{ contract_version, task_id, type, at, payload }`, types `task.created|authorized|rejected|started|completed|failed|timeout|unknown|cancelled|reconciled` (append-only JSONL per task).
 
 ## State machine
 

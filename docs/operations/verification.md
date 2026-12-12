@@ -1,22 +1,25 @@
-# Verification ? ai-agent-bridge
+# Verification — ai-agent-bridge
 
 ## Comandos
 
 ```bash
-npm test                  # testes unit?rios (node --test, stdlib, sem deps)
-node scripts/verify.mjs   # smoke/estrutura (n?o consome provider)
+npm test                  # testes unitários (node --test, stdlib, sem deps)
+node scripts/verify.mjs   # smoke/estrutura (não consome provider)
+npm run verify            # equivalente via package.json
 ```
 
 ## O que o verify cobre
 - `node --test` passa.
-- Arquivos/dirs obrigat?rios existem.
+- Arquivos/dirs obrigatórios existem.
 - `node src/cli/bridge.js --help` responde.
-- `init` cria policy em diret?rio tempor?rio (smoke).
+- `init` cria policy em diretório temporário (smoke).
 
-## O que o verify N?O cobre
-- Execu??o real contra OpenCode/provider (consome cota) ? ver backlog.
-- Concorr?ncia/lock do store.
-- Comportamento de instala??o global do bin.
+## O que o verify NÃO cobre
+- Execução real contra OpenCode/provider (consome cota) — ver backlog.
+- Concorrência multi-processo do lock do store (a serialização single-process é coberta por `tests/hardening.test.js`).
+- Comportamento de instalação global do bin.
 
 ## Baseline registrada
-- 2026-12-12: 57/57 testes passando, Node v26.13.1, Windows 10.
+- 2026-12-12: 63/63 testes passando, Node v26.13.1 (dev local), Windows 10.
+- Matriz CI remota: Node 20/22 × ubuntu/windows (`.nvmrc` = 20); Node 26 local é dev-only até entrar na matriz.
+- CI no GitHub bloqueado por billing da conta (jobs nem iniciam — ver backlog); gate válido hoje é o local.

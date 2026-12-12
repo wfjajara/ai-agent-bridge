@@ -15,6 +15,8 @@ for the implemented/tested/verified matrix and what remains pending.
 
 ## Quickstart
 
+**Prerequisite:** Node.js ≥ 20 (`.nvmrc` pins 20; CI matrix runs 20/22).
+
 ```bash
 # from a directory you want the bridge to be allowed to operate in
 node src/cli/bridge.js init          # writes .bridge-policy.json (allows cwd)
@@ -41,7 +43,14 @@ node src/cli/bridge.js execute <taskId>   # executes exactly once, never auto-re
 node src/cli/bridge.js status <taskId>
 node src/cli/bridge.js result <taskId>
 node src/cli/bridge.js events <taskId>
+node src/cli/bridge.js list                          # list persisted tasks
+node src/cli/bridge.js reconcile [--older-than-ms N] # orphaned RUNNING -> UNKNOWN (no retry)
 ```
+
+PowerShell (Windows): use `Set-Content task.json ...` instead of the heredoc and run the
+same `node C:\path\to\ai-agent-bridge\src\cli\bridge.js ...` commands from the target
+directory. `.env` is **not** auto-loaded (zero deps) — export variables in the shell, e.g.
+`$env:OPENCODE_BIN = "opencode"`.
 
 Use `"executor": "opencode"` to run through the installed OpenCode CLI
 (configure the binary with `OPENCODE_BIN` if it is not on `PATH`).
@@ -88,6 +97,7 @@ Design rationale: [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHIT
 - [Verification](docs/operations/verification.md)
 - [Backlog / pending](docs/operations/backlog.md)
 - [AIOX runtime policy](docs/operations/aiox-runtime.md)
+- [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 ## Verification
 

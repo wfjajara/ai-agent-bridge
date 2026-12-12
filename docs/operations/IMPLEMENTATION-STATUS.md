@@ -1,6 +1,6 @@
 # Implementation Status — AI Agent Bridge v0.1
 
-Last updated: 2026-12-11 (first increment).
+Last updated: 2026-12-12 (hardening: store lock, reconcile, auth expiry).
 
 ## Delivered (implemented)
 
@@ -15,13 +15,13 @@ Last updated: 2026-12-11 (first increment).
 | 7 | Universal Runner interface (`run(ctx) -> result`, abort-aware) | `src/runners/runner.js` |
 | 8 | MockRunner (success/fail/unknown/hang behaviors, call recording) | `src/runners/mockRunner.js` |
 | 9 | OpenCodeRunner via `execFile` argv (timeout tree-kill, JSON/NDJSON capture, session extraction, no `--auto`, no retry, `--standalone` + explicit `--agent`) | `src/runners/opencodeRunner.js` |
+| 10 | Structured logs (JSONL events per task) + security documentation | `src/services/taskService.js`, `docs/security/SECURITY-MODEL.md` |
 | 11 | Filesystem capabilities: declared `filesystem.access` (default `read`, legacy-compatible), specific `filesystem.read_write` approval, policy + execution-time guards, canonical workspace containment | `src/contracts/task.js`, `src/policy/policy.js`, `src/services/taskService.js` |
 | 12 | Effective OpenCode permission enforcement: per-run inline config (`OPENCODE_CONFIG_CONTENT` + `OPENCODE_DISABLE_PROJECT_CONFIG=1`, child env only, no temp files), deny-by-default envelope + hard-deny policies, fail-closed pre-run verification via `debug agents --standalone` | `src/runners/opencodeRunner.js` |
-| 10 | Structured logs (JSONL events per task) + security documentation | `src/services/taskService.js`, `docs/security/SECURITY-MODEL.md` |
 | — | TaskService orchestration (submit  -  policy  -  execute once  -  terminal state/result/session/events) | `src/services/taskService.js` |
-| — | CLI (`init/submit/execute/status/result/events/list`, exit codes 0/1/2/3) | `src/cli/bridge.js` |
+| — | CLI (`init/submit/execute/status/result/events/list/reconcile`, exit codes 0/1/2/3) | `src/cli/bridge.js` |
 
-## Tested (automated, `node --test` — 57/57 passing)
+## Tested (automated, `node --test` — 63/63 passing)
 
 - Contracts: defaults, valid task, authorization/operation/path/timeout/prompt rejections, state machine legality, result/event validators (`tests/contracts.test.js`)
 - Policy: allowlist inside/outside/traversal/sibling-prefix, executor/operation denials, timeout cap, missing approval (`tests/policy.test.js`)
@@ -33,7 +33,8 @@ Last updated: 2026-12-11 (first increment).
 
 ## Verified vs. not verified
 
-- **Verified:** all of the above via the automated suite (`node --test`, 57/57), executed 2026-12-11 on this machine (Node stdlib only, no network, no model credits consumed — OpenCodeRunner tests use an injected fake spawner).
+- **Verified:** all of the above via the automated suite (`node --test`, 63/63), executed 2026-12-12 on this machine (Node stdlib only, no network, no model credits consumed — OpenCodeRunner tests use an injected fake spawner).
+- Hardening: store lock serialization, orphaned RUNNING `reconcile` → UNKNOWN, `maxAuthAgeMs` auth-expiry denial (`tests/hardening.test.js`).
 - **Verified (filesystem enforcement, real binary, no model):** with the installed OpenCode v2.4.5, `debug config/agents --standalone` proved that (a) env-delivered config is ignored by the shared service but honored under `--standalone`, (b) `OPENCODE_CONFIG_CONTENT` agent rules append after project-config rules (env deny wins over project allow by last-match), (c) `OPENCODE_DISABLE_PROJECT_CONFIG=1` removes project agent rules from the effective list, and (d) the runner's own pre-run verification passed for legacy-read, explicit-read and read_write against a workspace containing a hostile `opencode.json` (allow-all edit/shell/external_directory for `build`) — with the `run` call intercepted, so no provider was contacted. Declared capability ≠ specific approval ≠ internal policy AUTHORIZED ≠ effective OpenCode permission ≠ verified real-world write; only the first four are established here.
 - **Not verified (explicit):** a live end-to-end run against the real `opencode` binary/model provider (would consume provider quota — deliberately not done; therefore no claim that a real model write is safely confined end-to-end, only that the effective permission list the binary itself reports matches the required envelope); Orca supervision of bridge tasks (no Orca adapter in v0.1 by design); installer/global-link behavior of the `bin` entry (code path is exercised via `node src/cli/bridge.js` in tests).
 

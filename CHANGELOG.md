@@ -19,6 +19,9 @@ All notable changes to this project will be documented in this file.
 - CLI init policy template includes `maxAuthAgeMs`.
 
 ### Fixed
+- Lost-accent mojibake (`?` literals) repaired in Portuguese living docs (CONTRIBUTING, docs index, operations/*); `scripts/verify.mjs` now guards against recurrence.
+- `.env.example` instructions corrected: the bridge does not auto-load `.env` (export vars in the shell).
+- CI workflow hardened (dispatch, permissions, timeout, persist-credentials) and `.gitignore` credential patterns expanded.
 - Mojibake/encoding issues in README and status/CLI text.
 - Orphaned RUNNING tasks can now be reconciled to UNKNOWN (no retry).
 - Authorization expiry can now be enforced when `maxAuthAgeMs` is configured.

@@ -24,3 +24,9 @@ Status: **atualizado** (invent?rio 2026-12-12, corre??es aplicadas no mesmo cicl
 ## Baseline
 - 2026-12-12: 63/63 testes passando (`npm test`), `node scripts/verify.mjs` OK, Node v26.13.1, Windows 10.
 - Corre??es aplicadas sem mudan?a de contrato de produto (backward compatible).
+
+## Daily inspection 2026-12-12 (repo-maintainer)
+- Inspected: branch main sync 0/0, working tree clean, no stash/conflicts, .env untracked, last commit 2d7f49b.
+- Classification: no CRITICA/ALTA findings. Structure P0/P1/P2 present (docs taxonomy, env baseline, CI, verify).
+- Pending (unchanged): E2E real OpenCode (requires quota/CEO approval), Orca adapter, cross-process cancel, CI first green remote run confirmation.
+- Validation: see daily report in aio-setup-playbook reports/daily/2026-12-12.md.

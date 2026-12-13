@@ -46,3 +46,8 @@ Status: **atualizado** (inventário 2026-12-12, correções aplicadas no mesmo c
 - [x] **Secret scanning + push protection + Dependabot security updates habilitados** no GitHub (security_and_analysis = enabled nos tres) e Dependabot alerts ativados - ver padrao em aio-setup-playbook/aiox/repo-structure-standard.md (secao seguranca de repositorio).
 - [x] **PRs draft obsoletos de 2026-11-27 fechados como superseded** quando aplicavel (conteudo ja incorporado em main); nenhum merge forcado.
 - [x] **Correcoes seguras desta onda** aplicadas e verificadas localmente (verify ALL OK onde existe).
+
+## Continuacao 2026-12-13 (A4 resolvido; A2 via ADR)
+
+- [x] **A4 EOL renormalizado**: `git add --renormalize` nos arquivos proprios nao stageou nada (index ja LF em tudo); o drift era so no working tree (12 arquivos proprios w/crlf + `.gitignore` w/mixed, invisiveis no `git status` porque o Git normaliza na comparacao). Working tree convertido para LF (bytes identicos ao index: `git diff` vazio), confirmado por `git ls-files --eol` (own = tudo `w/lf`) e guard `own files LF-only` em `scripts/verify.mjs` contra recorrencia. Vendor `.aiox-core/**` e `*.ps1` (eol=crlf por atributo) fora de escopo.
+- [ ] **A2 ADR relay HMAC**: ver `docs/architecture/ADR-0001-hmac-relay-transport.md` (proposto; sem merge de codigo).

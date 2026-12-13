@@ -11,6 +11,7 @@ npm run verify            # equivalente via package.json
 ## O que o verify cobre
 - `node --test` passa.
 - Arquivos/dirs obrigatórios existem.
+- Arquivos próprios LF-only em disco (`own files LF-only`): o Git normaliza CRLF na comparação, então drift CRLF de editors Windows ficaria invisível no `git status` (incidente A4, 2026-12-13); o guard lê os bytes dos arquivos próprios (`src/tests/scripts/docs` + raiz) e falha se houver CRLF. Vendor e `*.ps1` fora de escopo.
 - `node src/cli/bridge.js --help` responde.
 - `init` cria policy em diretório temporário (smoke).
 

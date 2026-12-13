@@ -78,6 +78,35 @@ for (const rel of livingDocs) {
   }
 }
 
+// 1c) EOL guard: own text files must be LF-only on disk (`.gitattributes`:
+ // `* text=auto eol=lf`). Git normalizes CRLF on compare, so Windows editors/
+// tools writing CRLF stays invisible in `git status` (2026-12-13 A4 drift:
+// 12 own files w/crlf with clean status). Vendor dirs (.aiox-core etc.) and
+// `*.ps1` (eol=crlf by attribute) are out of scope.
+const ownRoots = ['src', 'tests', 'scripts', 'docs'];
+const ownRootFiles = [
+  'README.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'SECURITY.md',
+  'package.json', 'package-lock.json', '.editorconfig', '.gitattributes',
+  '.env.example', '.nvmrc',
+];
+const ownTextFiles = [...ownRootFiles];
+for (const dir of ownRoots) {
+  const base = path.join(root, dir);
+  if (!fs.existsSync(base)) continue;
+  for (const entry of fs.readdirSync(base, { withFileTypes: true })) {
+    if (entry.isFile()) ownTextFiles.push(`${dir}/${entry.name}`);
+  }
+}
+const crlfFiles = ownTextFiles.filter((rel) => {
+  const p = path.join(root, rel);
+  return fs.existsSync(p) && fs.readFileSync(p, 'utf8').includes('\r\n');
+});
+ok(
+  `own files LF-only (no CRLF drift)`,
+  crlfFiles.length === 0,
+  crlfFiles.length ? `CRLF in: ${crlfFiles.join(', ')}` : `${ownTextFiles.length} files checked`,
+);
+
 // 2) unit tests
 // NOTE(2026-12-13): pass explicit test files, not the bare directory.
 // Node >=22 treats a directory argument as a module path (MODULE_NOT_FOUND

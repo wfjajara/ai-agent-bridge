@@ -25,6 +25,7 @@ All notable changes to this project will be documented in this file.
 - Mojibake/encoding issues in README and status/CLI text.
 - Orphaned RUNNING tasks can now be reconciled to UNKNOWN (no retry).
 - Authorization expiry can now be enforced when `maxAuthAgeMs` is configured.
+- EOL drift (A4): own working-tree files renormalized to LF (index was already LF; drift was invisible to `git status`) and `scripts/verify.mjs` gained an LF-only guard over own text files.
 
 ## [0.1.0] - 2026-12-11
 ### Added

@@ -61,8 +61,20 @@ for (const rel of livingDocs) {
 }
 
 // 2) unit tests
-const test = run(process.execPath, ['--test', 'tests/'], { cwd: root });
-ok('node --test tests/', test.status === 0, test.status === 0 ? 'pass' : `exit ${test.status}`);
+// NOTE(2026-12-13): pass explicit test files, not the bare directory.
+// Node >=22 treats a directory argument as a module path (MODULE_NOT_FOUND
+// reproduced on Node 24; CI matrix 22.x legs failed while 20.x passed).
+// Explicit files work on every supported version.
+const testsDir = path.join(root, 'tests');
+const testFiles = fs.existsSync(testsDir)
+  ? fs.readdirSync(testsDir)
+      .filter((f) => /\.test\.(mjs|cjs|js)$/.test(f))
+      .sort()
+      .map((f) => path.join('tests', f))
+  : [];
+const test = run(process.execPath, ['--test', ...testFiles], { cwd: root });
+ok(`node --test (${testFiles.length} files)`, test.status === 0, test.status === 0 ? 'pass' : `exit ${test.status}`);
+if (test.status !== 0 && test.stderr) console.log(String(test.stderr).trim().split(/\r?\n/).slice(-15).join('\n'));
 // Surface the runner summary (tests/pass/fail counts) so baseline drift is visible.
 for (const line of String(test.stdout || '').split(/\r?\n/)) {
   if (/(tests|pass|fail|skipped|cancelled)\s+\d+/.test(line)) console.log(`  ${line.trim()}`);

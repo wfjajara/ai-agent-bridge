@@ -90,15 +90,19 @@ const ownRootFiles = [
   'README.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'SECURITY.md',
   'package.json', 'package-lock.json', '.editorconfig', '.gitattributes',
   '.env.example', '.nvmrc',
+  '.github/workflows/ci.yml', '.github/dependabot.yml', '.github/CODEOWNERS',
 ];
 const ownTextFiles = [...ownRootFiles];
-for (const dir of ownRoots) {
-  const base = path.join(root, dir);
-  if (!fs.existsSync(base)) continue;
+function walkOwn(relDir) {
+  const base = path.join(root, relDir);
+  if (!fs.existsSync(base)) return;
   for (const entry of fs.readdirSync(base, { withFileTypes: true })) {
-    if (entry.isFile()) ownTextFiles.push(`${dir}/${entry.name}`);
+    const rel = `${relDir}/${entry.name}`;
+    if (entry.isDirectory()) walkOwn(rel);
+    else if (entry.isFile()) ownTextFiles.push(rel);
   }
 }
+for (const dir of ownRoots) walkOwn(dir);
 const crlfFiles = ownTextFiles.filter((rel) => {
   const p = path.join(root, rel);
   return fs.existsSync(p) && fs.readFileSync(p, 'utf8').includes('\r\n');

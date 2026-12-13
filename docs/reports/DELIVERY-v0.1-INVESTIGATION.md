@@ -1,4 +1,4 @@
-﻿# Investigação Documental — `docs/reports/DELIVERY-v0.1.md` (AI-Agent-Bridge)
+# Investigação Documental — `docs/reports/DELIVERY-v0.1.md` (AI-Agent-Bridge)
 
 - **Data:** 2026-12-11
 - **Modo:** somente leitura — nenhum arquivo foi editado, restaurado, descartado ou commitado durante a investigação; o `aio-framework` não foi tocado e nenhum remoto foi configurado.

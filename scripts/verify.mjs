@@ -33,10 +33,15 @@ const required = [
   'docs/security/SECURITY-MODEL.md',
   'CHANGELOG.md',
   'CONTRIBUTING.md',
+  'SECURITY.md',
   'LICENSE',
   '.editorconfig',
+  '.gitattributes',
+  '.gitignore',
   '.nvmrc',
   '.env.example',
+  '.github/CODEOWNERS',
+  '.github/dependabot.yml',
   '.github/workflows/ci.yml',
 ];
 for (const rel of required) ok(`exists ${rel}`, fs.existsSync(path.join(root, rel)));
@@ -46,18 +51,31 @@ for (const rel of required) ok(`exists ${rel}`, fs.existsSync(path.join(root, re
 const livingDocs = [
   'README.md',
   'CONTRIBUTING.md',
+  'SECURITY.md',
   'docs/README.md',
   'docs/operations/backlog.md',
   'docs/operations/env-baseline.md',
   'docs/operations/verification.md',
   'docs/operations/aiox-runtime.md',
   'docs/operations/IMPLEMENTATION-STATUS.md',
+  'docs/security/SECURITY-MODEL.md',
+  'docs/architecture/ARCHITECTURE.md',
 ];
+const strictDecoder = new TextDecoder('utf-8', { fatal: true });
 for (const rel of livingDocs) {
   const p = path.join(root, rel);
   if (!fs.existsSync(p)) continue;
-  const text = fs.readFileSync(p, 'utf8');
-  ok(`no lost-accent mojibake in ${rel}`, !/[A-Za-z]\?[a-z]/.test(text));
+  let text = null;
+  try {
+    text = strictDecoder.decode(fs.readFileSync(p));
+  } catch {
+    text = null;
+  }
+  ok(`strict UTF-8 decode ${rel}`, text !== null);
+  if (text !== null) {
+    const clean = text.replace(/https?:\/\/\S+/g, '');
+    ok(`no lost-accent mojibake in ${rel}`, !/[A-Za-z]\?[a-z]/.test(clean));
+  }
 }
 
 // 2) unit tests

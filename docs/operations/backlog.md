@@ -21,6 +21,11 @@ Status: **atualizado** (inventário 2026-12-12, correções aplicadas no mesmo c
 - [ ] **Lint/format/typecheck**: opcional (projeto zero-deps). Avaliar `node --check`/tsc `--checkJs`.
 - [ ] **Política de release/versionamento**: CHANGELOG iniciado; definir cadence/tag.
 
+## Registrado 2026-12-13 (revisao de arquitetura)
+
+- **A2 (medio, decisao)** Fronteira de relay cross-bridge: `ARCHITECTURE.md` lista webhooks/relay como extensao futura, enquanto `gpt-openbot-bridge` ja implementa esse transporte (HMAC) com semantica de retry conflitante (503 retry x2 vs single-shot never-retry daqui). Registrar ADR curto avaliando o transporte HMAC como futuro adapter Runner/relay, resolvendo o conflito de retry. Sem merge de codigo agora.
+- **A4 (baixa)** Renormalizacao EOL: 14 dos 46 arquivos proprios com CRLF apesar do `.gitattributes` (`* text=auto eol=lf`); status limpo esconde o drift. Um commit dedicado `chore: renormalize EOL` + verify, separado de mudancas funcionais.
+
 ## Baseline
 - 2026-12-12: 63/63 testes passando (`npm test`), `node scripts/verify.mjs` OK, Node v26.13.1, Windows 10.
 - Correções aplicadas sem mudança de contrato de produto (backward compatible).

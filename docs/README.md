@@ -1,6 +1,7 @@
 # Docs index — ai-agent-bridge
 
 ## Operação / status
+- `IMPLEMENTATION-STATUS.md` = matriz AC→teste (não é backlog); `backlog.md` = pendências; não duplicar status entre os dois.
 - [Implementation status / matriz verificada](operations/IMPLEMENTATION-STATUS.md)
 - [Environment baseline](operations/env-baseline.md)
 - [Verification](operations/verification.md)

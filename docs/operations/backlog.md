@@ -40,3 +40,9 @@ Status: **atualizado** (inventário 2026-12-12, correções aplicadas no mesmo c
 - Inventario/auditoria/revisao completos em `docs/reports/REVIEW-2026-12-12-INVENTORY-AUDIT.md`. Classificacao corrigida: sem CRITICA; ALTA = mojibake nas docs PT (corrigido nesta rodada + guard no verify) e CI bloqueado por billing (externo).
 - Corrigido: baseline 63/63, docs de list/reconcile/task.reconciled, .env nao-carregado documentado, .gitignore credenciais, CI hardening, dependabot.yml, CODEOWNERS/SECURITY.md, .gitattributes linguist-generated, bin +x, core-config Windows.
 - Pendente: billing GitHub (CEO/conta), vendor vulneravel via dependabot/upgrade, E2E real OpenCode (cota), Orca adapter, release/tag cadence, perna Node 26 na matriz, split do opencodeRunner.
+
+## Registro 2026-12-13 (onda estate - manutencao)
+
+- [x] **Secret scanning + push protection + Dependabot security updates habilitados** no GitHub (security_and_analysis = enabled nos tres) e Dependabot alerts ativados - ver padrao em aio-setup-playbook/aiox/repo-structure-standard.md (secao seguranca de repositorio).
+- [x] **PRs draft obsoletos de 2026-11-27 fechados como superseded** quando aplicavel (conteudo ja incorporado em main); nenhum merge forcado.
+- [x] **Correcoes seguras desta onda** aplicadas e verificadas localmente (verify ALL OK onde existe).

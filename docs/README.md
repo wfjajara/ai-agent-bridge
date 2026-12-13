@@ -10,6 +10,7 @@
 
 ## Arquitetura / segurança
 - [Architecture](architecture/ARCHITECTURE.md)
+- [ADR-0001 — Transporte relay assinado HMAC](architecture/ADR-0001-hmac-relay-transport.md)
 - [Security model (design do bridge)](security/SECURITY-MODEL.md)
 
 ## Reports (históricos, ponto-no-tempo)
@@ -17,7 +18,7 @@
 - [DELIVERY v0.1 investigation](reports/DELIVERY-v0.1-INVESTIGATION.md)
 - [Filesystem capabilities (2026-12-11)](reports/FILESYSTEM-CAPABILITIES-2026-12-11.md)
 - [Verification final (2026-12-11)](reports/VERIFICATION-FINAL-2026-12-11.md)
-- [Review 2026-12-12 — inventário/auditoria/revisão](reports/REVIEW-2026-12-12-INVENTORY-AUDIT.md)
+- Review 2026-12-12 (inventário/auditoria/revisão) — documento interno movido ao vault privado (`e6051c2`); não versionado neste repo.
 
 ## Raiz do repo
 - [CHANGELOG](../CHANGELOG.md) · [CONTRIBUTING](../CONTRIBUTING.md) · [SECURITY (reporte)](../SECURITY.md)

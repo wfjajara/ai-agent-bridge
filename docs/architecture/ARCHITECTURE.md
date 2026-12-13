@@ -118,4 +118,4 @@ empirical `debug config/agents` probes):
 
 ## Extension points (future, not in v0.1)
 
-Relay ChatGPT - Orca, external webhooks, headless serve adapter (`opencode serve` HTTP API), Codex/Claude/Grok/Copilot runners, Orca supervised-worker adapter (`orca orchestration worker-start/dispatch`), and policy expiry windows — all behind the same Runner/contract surface.
+Relay ChatGPT - Orca, external webhooks, headless serve adapter (`opencode serve` HTTP API), Codex/Claude/Grok/Copilot runners, Orca supervised-worker adapter (`orca orchestration worker-start/dispatch`), and policy expiry windows — all behind the same Runner/contract surface. For the signed-HMAC relay transport specifically (transport retry vs. single-shot execution), see [ADR-0001](ADR-0001-hmac-relay-transport.md).

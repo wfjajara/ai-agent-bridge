@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file.
 - Policy `maxAuthAgeMs` (opt-in auth expiry enforcement).
 - Store advisory lock per task to reduce concurrent write races.
 - `tests/hardening.test.js`.
+- ADR-0001: signed-HMAC relay transport evaluated against the sibling `gpt-openbot-bridge` implementation; transport retry (503, idempotent by deliveryId) separated from single-shot execution. Proposed only — no code merged.
 
 ### Changed
 - README restructured; links updated to new docs layout.

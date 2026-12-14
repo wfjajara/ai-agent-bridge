@@ -4,7 +4,14 @@ import { BaseRunner, redactSecrets, findSessionId } from './runner.js';
 import { resolveFilesystemAccess } from '../contracts/task.js';
 
 const STDERR_CAP_BYTES = 65536;
-const VERIFY_TIMEOUT_CAP_MS = 30000;
+// Cap for the pre-run `debug agents --standalone` verification spawn
+// (effective budget is min(task timeout, this cap)). 30000 was too tight:
+// measured cold standalone startup on the dev box took ~56s (2026-12-13 E2E
+// attempt 2 failed closed on verification timeout before any model call),
+// while a warm run completed inside 30s (attempt 1) — i.e. flaky by machine
+// load. 120s keeps fail-closed semantics, just patient enough for cold
+// standalone server startup. Fast machines are unaffected.
+const VERIFY_TIMEOUT_CAP_MS = 120000;
 const AGENTS_STDOUT_CAP_BYTES = 4 * 1024 * 1024;
 
 export const OPENCODE_DEFAULT_AGENT = 'build';

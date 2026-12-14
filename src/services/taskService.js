@@ -22,8 +22,8 @@ export class TaskNotFoundError extends Error {
 }
 
 export class InvalidStateError extends Error {
-  constructor(taskId, state) {
-    super(`cannot execute task ${taskId} in state ${state} (expected AUTHORIZED)`);
+  constructor(taskId, state, action = 'execute', expected = 'AUTHORIZED') {
+    super(`cannot ${action} task ${taskId} in state ${state} (expected ${expected})`);
     this.name = 'InvalidStateError';
     this.code = 'INVALID_STATE';
     this.taskId = taskId;
@@ -140,11 +140,47 @@ export class TaskService {
     return this.store.listEvents(taskId);
   }
 
-  cancel(taskId) {
-    const controller = this.controllers.get(taskId);
-    if (!controller) return false;
-    controller.abort();
-    return true;
+  /**
+   * Cancel a task. Pre-execution (CREATED/AUTHORIZED): terminal CANCELLED
+   * with persisted result/event, runner never called. RUNNING: writes the
+   * persistent cancel flag (observed cross-process by the executing
+   * process's poller) and aborts the local controller when this process is
+   * the executor. Terminal states are not cancellable.
+   */
+  cancel(taskId, { reason = null } = {}) {
+    const task = this.getTask(taskId);
+    if (task.state === 'CREATED' || task.state === 'AUTHORIZED') {
+      this.store.requestCancel(taskId, { reason });
+      transition(task, 'CANCELLED');
+      this.store.saveTask(task);
+      const now = new Date().toISOString();
+      const result = createResult({
+        taskId: task.id,
+        executor: task.executor,
+        status: 'cancelled',
+        output: '',
+        error: reason ? `cancelled before execution: ${reason}` : 'cancelled before execution',
+        exitCode: null,
+        sessionId: (this.store.getSession(task.id) || {}).session_id || null,
+        startedAt: now,
+        finishedAt: now,
+      });
+      this.store.saveResult(result);
+      this._event(task, 'task.cancelled', {
+        status: 'cancelled',
+        exit_code: null,
+        session_id: result.session_id,
+        phase: 'pre_execution',
+      });
+      return { task, cancel_requested: true, scope: 'pre_execution' };
+    }
+    if (task.state === 'RUNNING') {
+      this.store.requestCancel(taskId, { reason });
+      const controller = this.controllers.get(taskId);
+      if (controller) controller.abort();
+      return { task, cancel_requested: true, scope: controller ? 'in-process' : 'cross-process' };
+    }
+    throw new InvalidStateError(taskId, task.state, 'cancel', 'CREATED/AUTHORIZED/RUNNING');
   }
 
   async execute(taskId) {
@@ -160,7 +196,22 @@ export class TaskService {
     const controller = new AbortController();
     this.controllers.set(taskId, controller);
     let timedOut = false;
+    let flagCancel = false;
     const timer = setTimeout(() => { timedOut = true; controller.abort(); }, task.limits.timeout_ms);
+    // Cross-process cancellation: poll the persistent flag written by a
+    // `cancel` in another process (250ms local stat; the immediate first
+    // check also covers a flag that raced in before RUNNING persisted).
+    const pollCancelFlag = () => {
+      try {
+        if (this.store.hasCancelRequest && this.store.hasCancelRequest(taskId)) {
+          flagCancel = true;
+          controller.abort();
+        }
+      } catch { /* poller must never break execution */ }
+    };
+    pollCancelFlag();
+    const cancelPoll = setInterval(pollCancelFlag, 250);
+    if (typeof cancelPoll.unref === 'function') cancelPoll.unref();
 
     const session = this.store.getSession(taskId);
     let runnerResult;
@@ -209,6 +260,7 @@ export class TaskService {
       }
     } finally {
       clearTimeout(timer);
+      clearInterval(cancelPoll);
       this.controllers.delete(taskId);
     }
 
@@ -218,6 +270,9 @@ export class TaskService {
       // say so instead of contradicting the status (found in 2026-12-13 E2E).
       const genericCancel = !runnerResult.error || runnerResult.error === 'cancelled by caller';
       runnerResult = { ...runnerResult, status: 'timeout', error: genericCancel ? `timed out after ${task.limits.timeout_ms}ms` : runnerResult.error };
+    }
+    if (runnerResult.status === 'cancelled' && flagCancel && !timedOut) {
+      runnerResult = { ...runnerResult, error: 'cancelled via cancel request (persistent flag)' };
     }
     const terminalState = STATUS_TO_STATE[runnerResult.status] || 'UNKNOWN';
 

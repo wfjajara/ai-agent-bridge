@@ -14,6 +14,7 @@ Commands:
   init                          Create .bridge-policy.json (allows cwd) and the local data directory
   submit <task.json>            Validate contract + policy + filesystem capability, persist task (no execution)
   execute <taskId>              Execute an AUTHORIZED task once (never auto-retries)
+  cancel <taskId>               Cancel CREATED/AUTHORIZED (terminal) or request cancellation of RUNNING (cross-process flag)
   status <taskId>               Print the persisted task
   result <taskId>               Print the persisted result
   events <taskId>               Print task events as JSON
@@ -98,6 +99,14 @@ async function main(argv) {
       const { task, result } = await service.execute(taskId);
       console.log(JSON.stringify({ task_id: task.id, state: task.state, result_status: result.status, session_id: result.session_id, exit_code: result.exit_code }, null, 2));
       return task.state === 'COMPLETED' ? 0 : 1;
+    }
+
+    if (command === 'cancel') {
+      const taskId = rest[0];
+      if (!taskId) { console.error('cancel requires <taskId>'); return 2; }
+      const out = service.cancel(taskId);
+      console.log(JSON.stringify({ task_id: out.task.id, state: out.task.state, cancel_requested: out.cancel_requested, scope: out.scope }, null, 2));
+      return 0;
     }
 
     if (command === 'status') {

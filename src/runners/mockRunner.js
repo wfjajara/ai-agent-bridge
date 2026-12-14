@@ -2,6 +2,10 @@ import { BaseRunner } from './runner.js';
 import { resolveFilesystemAccess } from '../contracts/task.js';
 
 const waitWithAbort = (ms, signal) => new Promise((resolve, reject) => {
+  if (signal && signal.aborted) {
+    reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+    return;
+  }
   const timer = setTimeout(resolve, ms);
   if (signal) {
     signal.addEventListener('abort', () => {

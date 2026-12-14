@@ -27,6 +27,7 @@ All notable changes to this project will be documented in this file.
 - Orphaned RUNNING tasks can now be reconciled to UNKNOWN (no retry).
 - Authorization expiry can now be enforced when `maxAuthAgeMs` is configured.
 - EOL drift (A4): own working-tree files renormalized to LF (index was already LF; drift was invisible to `git status`) and `scripts/verify.mjs` gained an LF-only guard over own text files.
+- Real-OpenCode E2E campaign (2026-12-13): spawner now ignores child stdin (non-interactive runner); timeout-converted results carry a timeout error text; pre-run verification cap raised 30s→120s (cold standalone startup measured ~56s). E2E itself reached the provider live (sessions persisted) but generation is blocked by Anthropic/DeepSeek account balance — see IMPLEMENTATION-STATUS.
 
 ## [0.1.0] - 2026-12-11
 ### Added

@@ -213,7 +213,11 @@ export class TaskService {
     }
 
     if (timedOut && runnerResult.status === 'cancelled') {
-      runnerResult = { ...runnerResult, status: 'timeout', error: runnerResult.error || `timed out after ${task.limits.timeout_ms}ms` };
+      // A runner that returns (not throws) on abort reports 'cancelled by
+      // caller'; the terminal status here is timeout, so the error text must
+      // say so instead of contradicting the status (found in 2026-12-13 E2E).
+      const genericCancel = !runnerResult.error || runnerResult.error === 'cancelled by caller';
+      runnerResult = { ...runnerResult, status: 'timeout', error: genericCancel ? `timed out after ${task.limits.timeout_ms}ms` : runnerResult.error };
     }
     const terminalState = STATUS_TO_STATE[runnerResult.status] || 'UNKNOWN';
 

@@ -27,6 +27,9 @@ function killTree(child) {
  * Default spawner: execFile-style spawn with argv arrays (never a shell).
  * Resolves { exitCode, stdout, stderr, timedOut, aborted, spawnError }.
  * `env`, when given, is passed ONLY to this child process.
+ * Child stdin is ignored (immediate EOF): this is a non-interactive runner,
+ * so the child must never inherit/wait on the parent's stdin (2026-12-13 E2E
+ * hardening; prompt is always passed via argv).
  */
 export function defaultSpawner(binary, args, { cwd, signal, timeoutMs, maxOutputBytes = 1048576, env } = {}) {
   return new Promise((resolve) => {
@@ -37,6 +40,7 @@ export function defaultSpawner(binary, args, { cwd, signal, timeoutMs, maxOutput
         shell: false,
         windowsHide: true,
         detached: process.platform !== 'win32',
+        stdio: ['ignore', 'pipe', 'pipe'],
         ...(env ? { env } : {}),
       });
     } catch (err) {

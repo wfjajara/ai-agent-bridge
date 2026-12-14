@@ -31,6 +31,7 @@ const required = [
   'docs/operations/aiox-runtime.md',
   'docs/architecture/ARCHITECTURE.md',
   'docs/architecture/ADR-0001-hmac-relay-transport.md',
+  'docs/architecture/ADR-0002-orca-adapter-contract.md',
   'docs/security/SECURITY-MODEL.md',
   'CHANGELOG.md',
   'CONTRIBUTING.md',
@@ -62,6 +63,7 @@ const livingDocs = [
   'docs/security/SECURITY-MODEL.md',
   'docs/architecture/ARCHITECTURE.md',
   'docs/architecture/ADR-0001-hmac-relay-transport.md',
+  'docs/architecture/ADR-0002-orca-adapter-contract.md',
 ];
 const strictDecoder = new TextDecoder('utf-8', { fatal: true });
 for (const rel of livingDocs) {

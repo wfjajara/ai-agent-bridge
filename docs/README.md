@@ -11,6 +11,7 @@
 ## Arquitetura / segurança
 - [Architecture](architecture/ARCHITECTURE.md)
 - [ADR-0001 — Transporte relay assinado HMAC](architecture/ADR-0001-hmac-relay-transport.md)
+- [ADR-0002 — Contrato do Orca adapter (worker supervisionado)](architecture/ADR-0002-orca-adapter-contract.md)
 - [Security model (design do bridge)](security/SECURITY-MODEL.md)
 
 ## Reports (históricos, ponto-no-tempo)

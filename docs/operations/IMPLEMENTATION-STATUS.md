@@ -54,6 +54,6 @@ Last updated: 2026-12-12 (hardening: store lock, reconcile, auth expiry).
 - Relay ChatGPT  -  Orca and any external/webhook integration
 - Headless `opencode serve` HTTP adapter (phase 2)
 - Codex / Claude / Grok / Copilot runners
-- Orca supervised-worker adapter (`orca orchestration worker-start/dispatch`)
+- Orca supervised-worker adapter (`orca orchestration worker-start/dispatch`) — contract defined in ADR-0002 (proposed, read-only v1); implementation gated on the ADR verification checklist
 - Authorization expiry, finer capability scoping beyond filesystem read/read_write
 - Deployment or hosted service of any kind

@@ -12,7 +12,7 @@ Status: **atualizado** (inventário 2026-12-12, correções aplicadas no mesmo c
 
 ## Produto / runtime (pendente — requer decisão/escopo)
 - [~] **E2E real OpenCode executado (autorizado 2026-12-13; 5 tasks single-shot, detalhe em IMPLEMENTATION-STATUS)**: cadeia provada ao vivo até o provider (verificação fail-closed barrando pré-modelo em 2 tentativas sem custo de geração; sessões reais persistidas nas 2 últimas), mas geração bem-sucedida **não** verificada — Anthropic (400 credit balance) e DeepSeek (402 insufficient balance) sem saldo. Correções derivadas: stdin do filho ignorado, texto de erro de timeout, cap de verificação 30s→120s. Pendente: financiar um provider (ou confirmar rota Copilot/OpenCode plan) e rodar **uma** task nova. Binário `opencode v2.5.1` (installed; probes originais de enforcement foram na v2.4.5).
-- [ ] **Orca adapter**: runner/adapter para supervisão Orca (`worker-start/dispatch`) — feature nova, fora do v0.1 por design; definir contrato antes de implementar.
+- [~] **Orca adapter**: contrato definido em `docs/architecture/ADR-0002-orca-adapter-contract.md` (proposto; 1 task = max 1 worker via `worker-start`, idempotencia por `--retry-request bridge:<taskId>`, v1 somente-leitura por falta de enforcement verificavel de capability). Implementacao gated pela checklist de verificacao da ADR (receipt/`--retry-request`/timeout/estados formato de modelo) — nenhum codigo ainda.
 - [ ] **Cancelamento cross-process**: reconcile cobre órfãos; cancelamento de processo vivo cross-process ainda exigiria sinalização persistente (flag file/IPC).
 - [ ] **Escopo de capability**: além de filesystem read/read_write (ex.: rede, comandos específicos) — requer modelagem de threat model.
 

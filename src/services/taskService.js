@@ -2,6 +2,7 @@ import { createTask, validateTask, resolveFilesystemAccess } from '../contracts/
 import { createResult, createEvent } from '../contracts/result.js';
 import { transition } from '../contracts/stateMachine.js';
 import { evaluateTask } from '../policy/policy.js';
+import { redactSecrets } from '../runners/runner.js';
 
 export class ValidationError extends Error {
   constructor(errors) {
@@ -22,8 +23,8 @@ export class TaskNotFoundError extends Error {
 }
 
 export class InvalidStateError extends Error {
-  constructor(taskId, state) {
-    super(`cannot execute task ${taskId} in state ${state} (expected AUTHORIZED)`);
+  constructor(taskId, state, action = 'execute', expected = 'AUTHORIZED') {
+    super(`cannot ${action} task ${taskId} in state ${state} (expected ${expected})`);
     this.name = 'InvalidStateError';
     this.code = 'INVALID_STATE';
     this.taskId = taskId;
@@ -103,8 +104,9 @@ export class TaskService {
     const tasks = this.store.listTasks().filter((t) => t.state === 'RUNNING');
     const reconciled = [];
     for (const task of tasks) {
-      const updatedAt = Date.parse(task.updated_at || task.created_at || 0);
-      const ageMs = Date.now() - (Number.isNaN(updatedAt) ? 0 : updatedAt);
+      const updatedAt = Date.parse(task.updated_at || task.created_at || '');
+      if (Number.isNaN(updatedAt)) continue; // unparseable timestamp: never reconcile on age guess
+      const ageMs = now.getTime() - updatedAt;
       if (ageMs < olderThanMs) continue;
       transition(task, 'UNKNOWN');
       this.store.saveTask(task);
@@ -140,11 +142,47 @@ export class TaskService {
     return this.store.listEvents(taskId);
   }
 
-  cancel(taskId) {
-    const controller = this.controllers.get(taskId);
-    if (!controller) return false;
-    controller.abort();
-    return true;
+  /**
+   * Cancel a task. Pre-execution (CREATED/AUTHORIZED): terminal CANCELLED
+   * with persisted result/event, runner never called. RUNNING: writes the
+   * persistent cancel flag (observed cross-process by the executing
+   * process's poller) and aborts the local controller when this process is
+   * the executor. Terminal states are not cancellable.
+   */
+  cancel(taskId, { reason = null } = {}) {
+    const task = this.getTask(taskId);
+    if (task.state === 'CREATED' || task.state === 'AUTHORIZED') {
+      this.store.requestCancel(taskId, { reason });
+      transition(task, 'CANCELLED');
+      this.store.saveTask(task);
+      const now = new Date().toISOString();
+      const result = createResult({
+        taskId: task.id,
+        executor: task.executor,
+        status: 'cancelled',
+        output: '',
+        error: reason ? `cancelled before execution: ${reason}` : 'cancelled before execution',
+        exitCode: null,
+        sessionId: (this.store.getSession(task.id) || {}).session_id || null,
+        startedAt: now,
+        finishedAt: now,
+      });
+      this.store.saveResult(result);
+      this._event(task, 'task.cancelled', {
+        status: 'cancelled',
+        exit_code: null,
+        session_id: result.session_id,
+        phase: 'pre_execution',
+      });
+      return { task, cancel_requested: true, scope: 'pre_execution' };
+    }
+    if (task.state === 'RUNNING') {
+      this.store.requestCancel(taskId, { reason });
+      const controller = this.controllers.get(taskId);
+      if (controller) controller.abort();
+      return { task, cancel_requested: true, scope: controller ? 'in-process' : 'cross-process' };
+    }
+    throw new InvalidStateError(taskId, task.state, 'cancel', 'CREATED/AUTHORIZED/RUNNING');
   }
 
   async execute(taskId) {
@@ -160,7 +198,22 @@ export class TaskService {
     const controller = new AbortController();
     this.controllers.set(taskId, controller);
     let timedOut = false;
+    let flagCancel = false;
     const timer = setTimeout(() => { timedOut = true; controller.abort(); }, task.limits.timeout_ms);
+    // Cross-process cancellation: poll the persistent flag written by a
+    // `cancel` in another process (250ms local stat; the immediate first
+    // check also covers a flag that raced in before RUNNING persisted).
+    const pollCancelFlag = () => {
+      try {
+        if (this.store.hasCancelRequest && this.store.hasCancelRequest(taskId)) {
+          flagCancel = true;
+          controller.abort();
+        }
+      } catch { /* poller must never break execution */ }
+    };
+    pollCancelFlag();
+    const cancelPoll = setInterval(pollCancelFlag, 250);
+    if (typeof cancelPoll.unref === 'function') cancelPoll.unref();
 
     const session = this.store.getSession(taskId);
     let runnerResult;
@@ -169,11 +222,16 @@ export class TaskService {
     // store): an invalid capability, or an edit operation without the
     // read_write capability, never reaches the runner.
     const filesystemAccess = resolveFilesystemAccess(task);
+    // Execute-time policy revalidation (defense in depth): allowlists and
+    // auth expiry (maxAuthAgeMs) are re-evaluated against the CURRENT policy,
+    // so a policy change, an expired authorization, or a symlink swap between
+    // submit and execute cannot smuggle a task past the submit-time verdict.
+    const revalidation = this.policy ? evaluateTask(task, this.policy) : { allowed: true, reasons: [] };
     const capabilityBlock = filesystemAccess === null
       ? 'invalid filesystem.access (must be "read" or "read_write")'
       : (task.operation === 'edit' && filesystemAccess !== 'read_write'
         ? 'operation "edit" requires filesystem.access "read_write"'
-        : null);
+        : (!revalidation.allowed ? `policy revalidation failed at execute: ${revalidation.reasons.join('; ')}` : null));
     try {
       if (capabilityBlock) {
         runnerResult = { status: 'failed', output: '', error: capabilityBlock, exitCode: null, sessionId: null };
@@ -209,20 +267,30 @@ export class TaskService {
       }
     } finally {
       clearTimeout(timer);
+      clearInterval(cancelPoll);
       this.controllers.delete(taskId);
     }
 
     if (timedOut && runnerResult.status === 'cancelled') {
-      runnerResult = { ...runnerResult, status: 'timeout', error: runnerResult.error || `timed out after ${task.limits.timeout_ms}ms` };
+      // A runner that returns (not throws) on abort reports 'cancelled by
+      // caller'; the terminal status here is timeout, so the error text must
+      // say so instead of contradicting the status (found in 2026-12-13 E2E).
+      const genericCancel = !runnerResult.error || runnerResult.error === 'cancelled by caller';
+      runnerResult = { ...runnerResult, status: 'timeout', error: genericCancel ? `timed out after ${task.limits.timeout_ms}ms` : runnerResult.error };
+    }
+    if (runnerResult.status === 'cancelled' && flagCancel && !timedOut) {
+      runnerResult = { ...runnerResult, error: 'cancelled via cancel request (persistent flag)' };
     }
     const terminalState = STATUS_TO_STATE[runnerResult.status] || 'UNKNOWN';
 
+    // Central redaction at persistence: applies to every runner (including
+    // embedder runners and thrown-error text), not only the OpenCode adapter.
     const result = createResult({
       taskId: task.id,
       executor: task.executor,
       status: runnerResult.status in STATUS_TO_STATE ? runnerResult.status : 'unknown',
-      output: runnerResult.output || '',
-      error: runnerResult.error || null,
+      output: redactSecrets(runnerResult.output || ''),
+      error: runnerResult.error ? redactSecrets(String(runnerResult.error)) : null,
       exitCode: runnerResult.exitCode === undefined ? null : runnerResult.exitCode,
       sessionId: runnerResult.sessionId || null,
       startedAt: startedAt.toISOString(),

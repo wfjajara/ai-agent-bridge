@@ -52,7 +52,7 @@ export function hasSpecificApproval(authorization, capability) {
 
 export function createPolicy({
   allowedDirs = [],
-  executors = ['opencode', 'mock'],
+  executors = ['opencode', 'mock', 'orca'],
   operations = ['inspect', 'run_tests', 'edit', 'custom'],
   maxTimeoutMs = DEFAULT_MAX_TIMEOUT_MS,
   maxAuthAgeMs = DEFAULT_MAX_AUTH_AGE_MS,

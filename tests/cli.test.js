@@ -102,3 +102,24 @@ test('usage errors exit 2 without executing anything', async (t) => {
   assert.equal((await runCli(dir, ['bogus-command'], env)).code, 2);
   assert.equal((await runCli(dir, ['status', 'missing-task'], env)).code, 2);
 });
+
+test('reconcile with invalid --older-than-ms exits 2 instead of defaulting to 0', async (t) => {
+  const { dir, env } = setupProject(t);
+  assert.equal((await runCli(dir, ['reconcile', '--older-than-ms', 'abc'], env)).code, 2);
+  assert.equal((await runCli(dir, ['reconcile', '--older-than-ms', '-5'], env)).code, 2);
+  assert.equal((await runCli(dir, ['reconcile', '--older-than-ms'], env)).code, 2);
+  assert.equal((await runCli(dir, ['reconcile', '--older-than-ms', '1000'], env)).code, 0);
+});
+
+test('cancel --reason persists the reason in the terminal result', async (t) => {
+  const { dir, env } = setupProject(t);
+  const submitted = await runCli(dir, ['submit', writeTask(dir)], env);
+  assert.equal(submitted.code, 0, submitted.stderr);
+  const { task_id } = JSON.parse(submitted.stdout);
+  const cancelled = await runCli(dir, ['cancel', task_id, '--reason', 'operator-request'], env);
+  assert.equal(cancelled.code, 0, cancelled.stderr);
+  assert.equal(JSON.parse(cancelled.stdout).state, 'CANCELLED');
+  const result = await runCli(dir, ['result', task_id], env);
+  assert.match(JSON.parse(result.stdout).error, /operator-request/);
+  assert.equal((await runCli(dir, ['cancel', task_id, '--reason'], env)).code, 2);
+});

@@ -3,8 +3,13 @@ import path from 'node:path';
 
 export const CONTRACT_VERSION = '1.0';
 export const OPERATIONS = ['inspect', 'run_tests', 'edit', 'custom'];
+// G1 routing contract: destination separates canal 1 (OPENBOT) from canal 2
+// (ORCA_LOCAL). The AIO Agent Bridge only executes ORCA_LOCAL tasks.
+export const DESTINATIONS = ['ORCA_LOCAL', 'OPENBOT'];
+export const DEFAULT_DESTINATION = 'ORCA_LOCAL';
 export const DEFAULT_TIMEOUT_MS = 120000;
 export const MAX_TIMEOUT_MS = 900000;
+export const MAX_OUTPUT_BYTES_CAP = 10485760; // 10 MiB hard cap (matches policy timeout-cap discipline)
 export const MAX_PROMPT_CHARS = 100000;
 export const DEFAULT_MAX_OUTPUT_BYTES = 1048576;
 export const FILESYSTEM_ACCESS_VALUES = ['read', 'read_write'];
@@ -48,6 +53,12 @@ export function createTask(input = {}) {
     },
     authorization: input.authorization || null,
     executor_options: input.executor_options || {},
+    // G1 routing/traceability fields (optional for backward compatibility).
+    correlation_id: input.correlation_id ?? input.id ?? null,
+    destination: input.destination ?? DEFAULT_DESTINATION,
+    scope: input.scope ?? null,
+    approval_ref: input.approval_ref ?? null,
+    idempotency_key: input.idempotency_key ?? null,
     state: 'CREATED',
     created_at: new Date().toISOString(),
   };
@@ -86,14 +97,24 @@ export function validateTask(task) {
     errors.push(`limits.timeout_ms must be an integer in 1..${MAX_TIMEOUT_MS}`);
   }
   const maxOut = task.limits?.max_output_bytes;
-  if (maxOut !== undefined && (!Number.isInteger(maxOut) || maxOut <= 0)) {
-    errors.push('limits.max_output_bytes must be a positive integer');
+  if (maxOut !== undefined && (!Number.isInteger(maxOut) || maxOut <= 0 || maxOut > MAX_OUTPUT_BYTES_CAP)) {
+    errors.push(`limits.max_output_bytes must be an integer in 1..${MAX_OUTPUT_BYTES_CAP}`);
   }
   if (task.filesystem !== undefined) {
     if (!task.filesystem || typeof task.filesystem !== 'object' || Array.isArray(task.filesystem)) {
       errors.push('filesystem must be an object with access "read" or "read_write"');
     } else if (task.filesystem.access !== undefined && !FILESYSTEM_ACCESS_VALUES.includes(task.filesystem.access)) {
       errors.push('filesystem.access must be "read" or "read_write"');
+    }
+  }
+  // G1 routing/traceability fields: optional, but validated when present.
+  if (task.destination !== undefined && !DESTINATIONS.includes(task.destination)) {
+    errors.push(`destination must be one of: ${DESTINATIONS.join(', ')}`);
+  }
+  for (const field of ['correlation_id', 'scope', 'approval_ref', 'idempotency_key']) {
+    const v = task[field];
+    if (v !== undefined && v !== null && (typeof v !== 'string' || !v.trim())) {
+      errors.push(`${field} must be a non-empty string when provided`);
     }
   }
   const auth = task.authorization;

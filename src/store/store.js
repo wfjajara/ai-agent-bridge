@@ -14,6 +14,7 @@ export class FileStore {
     this.resultsDir = path.join(this.dataDir, 'results');
     this.eventsDir = path.join(this.dataDir, 'events');
     this.sessionsDir = path.join(this.dataDir, 'sessions');
+    this.cancelDir = path.join(this.dataDir, 'cancel');
     this.locksDir = path.join(this.dataDir, '.locks');
     this.lockTimeoutMs = lockTimeoutMs;
     this.lockStaleMs = lockStaleMs;
@@ -153,5 +154,36 @@ export class FileStore {
   getSession(taskId) {
     assertSafeId(taskId, 'task id');
     return this._readJson(path.join(this.sessionsDir, `${taskId}.json`));
+  }
+
+  _cancelPath(taskId) {
+    assertSafeId(taskId, 'task id');
+    return path.join(this.cancelDir, `${taskId}.json`);
+  }
+
+  /**
+   * Persistent cross-process cancellation flag. Written atomically by
+   * `requestCancel`; the executing process polls `hasCancelRequest` while a
+   * task runs and aborts its controller when the flag appears. The flag is
+   * kept after the terminal state as an audit record (never auto-cleared:
+   * task ids are single-execution, so a leftover flag cannot misfire).
+   */
+  requestCancel(taskId, { reason = null } = {}) {
+    const record = {
+      task_id: taskId,
+      requested_at: new Date().toISOString(),
+      pid: process.pid,
+      reason: reason ? String(reason) : null,
+    };
+    this._writeJsonAtomic(this._cancelPath(taskId), record);
+    return record;
+  }
+
+  hasCancelRequest(taskId) {
+    return fs.existsSync(this._cancelPath(taskId));
+  }
+
+  getCancelRequest(taskId) {
+    return this._readJson(this._cancelPath(taskId));
   }
 }

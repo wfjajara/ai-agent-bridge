@@ -40,6 +40,7 @@ JSON
 
 node src/cli/bridge.js submit task.json   # validates contract + policy, persists (no execution)
 node src/cli/bridge.js execute <taskId>   # executes exactly once, never auto-retries
+node src/cli/bridge.js cancel <taskId>    # cancel pre-execution (terminal) or flag a RUNNING task (cross-process, polled by executor)
 node src/cli/bridge.js status <taskId>
 node src/cli/bridge.js result <taskId>
 node src/cli/bridge.js events <taskId>
@@ -69,7 +70,7 @@ before execution (shell/external actions stay denied in both modes) - see
 src/contracts/   versioned task/result/event contracts + task state machine
 src/policy/      local authorization policy (allowlisted dirs/executors/operations)
 src/store/       local JSON/JSONL persistence (tasks, results, events, sessions)
-src/runners/     Runner interface, MockRunner, OpenCodeRunner (execFile, argv only)
+src/runners/     Runner interface, MockRunner, OpenCodeRunner (spawn argv, shell:false)
 src/services/    TaskService: submit -> policy -> authorize -> execute (once)
 src/cli/         bridge.js command line interface
 tests/           node:test suites (contracts, policy, store, runners, service, cli)
@@ -81,7 +82,7 @@ scripts/         verification / maintenance scripts
 
 - No task arrives executable: contract validation **and** policy authorization (explicit approver + date, allowlisted directory/executor/operation, filesystem capability) are both required before execution. `read_write` needs specific capability approval and `edit` without it is denied at policy *and* execution time.
 - OpenCode runs use `--standalone` with a bridge-forced permission envelope (verified pre-run via the binary's own effective config): read can never edit, read_write can only edit inside the workspace, and shell/push/external actions are denied either way. Never `--auto`.
-- Runners are invoked with argument arrays via `execFile` - prompts are never interpolated into a shell. The OpenCode adapter never passes `--auto`.
+- Runners are invoked with argument arrays via `spawn` (`shell: false`, execFile-style) - prompts are never interpolated into a shell. The OpenCode adapter never passes `--auto`.
 - Timeouts kill the whole process tree; unknown outcomes are terminal and **never auto-retried**.
 - No tokens, passwords or credentials are logged or persisted; runner output is secret-redacted before storage.
 - Local-first only in v0.1: no public endpoint, tunnel, webhook or external relay.
@@ -97,12 +98,14 @@ Design rationale: [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHIT
 - [Verification](docs/operations/verification.md)
 - [Backlog / pending](docs/operations/backlog.md)
 - [AIOX runtime policy](docs/operations/aiox-runtime.md)
+- [Release / versioning policy](docs/operations/release-policy.md)
 - [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 ## Verification
 
 ```bash
 npm test                  # unit tests (node --test, no deps)
+npm run check             # zero-dep syntax gate (node --check over own JS)
 node scripts/verify.mjs   # smoke + structure checks
 ```
 

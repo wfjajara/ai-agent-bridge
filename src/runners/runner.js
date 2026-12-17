@@ -16,9 +16,16 @@ export class BaseRunner {
 }
 
 const SECRET_PATTERNS = [
+  { re: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, replace: '***' },
   { re: /(Bearer\s+)[^\s"']+/gi, replace: '$1***' },
   { re: /\b(ghp|gho|github_pat)_[A-Za-z0-9_]{8,}/g, replace: '***' },
   { re: /\bsk-[A-Za-z0-9_-]{10,}/g, replace: '***' },
+  { re: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, replace: '***' },
+  { re: /\bAKIA[0-9A-Z]{16}\b/g, replace: '***' },
+  { re: /\bAIza[0-9A-Za-z_-]{10,}/g, replace: '***' },
+  { re: /\bxox[baprs]-[A-Za-z0-9-]{10,}/g, replace: '***' },
+  { re: /([A-Za-z0-9_.+-]+:\/\/)[^/@\s"']+:[^/@\s"']+@/g, replace: '$1***@' },
+  { re: /\b((?:api[_-]?key|access[_-]?token|auth[_-]?token|secret|password|passwd|pwd|token)\s*[:=]\s*)[^\s"',;]+/gi, replace: '$1***' },
 ];
 
 export function redactSecrets(text) {

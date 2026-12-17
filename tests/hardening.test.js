@@ -74,6 +74,30 @@ test('reconcile skips recent RUNNING tasks when olderThanMs is set', () => {
   assert.equal(store.getTask(task.id).state, 'RUNNING');
 });
 
+test('reconcile honors injected now for age (not wall clock)', () => {
+  const dir = tmpDir();
+  const store = new FileStore(dir);
+  const service = new TaskService({ store, policy: createPolicy({ allowedDirs: [process.cwd()] }), runners: { mock: new MockRunner() } });
+  const { task } = service.submit(baseTask());
+  const t0 = new Date('2026-12-13T00:00:00Z');
+  store.saveTask({ ...task, state: 'RUNNING', updated_at: t0.toISOString() });
+  // 30s after update with 60s threshold: skip, even though wall clock is far later
+  const out = service.reconcile({ olderThanMs: 60_000, now: new Date(t0.getTime() + 30_000) });
+  assert.equal(out.reconciled.length, 0);
+  assert.equal(store.getTask(task.id).state, 'RUNNING');
+});
+
+test('reconcile skips RUNNING tasks with unparseable updated_at instead of guessing age', () => {
+  const dir = tmpDir();
+  const store = new FileStore(dir);
+  const service = new TaskService({ store, policy: createPolicy({ allowedDirs: [process.cwd()] }), runners: { mock: new MockRunner() } });
+  const { task } = service.submit(baseTask());
+  store.saveTask({ ...task, state: 'RUNNING', updated_at: 'not-a-date', created_at: 'also-not-a-date' });
+  const out = service.reconcile();
+  assert.equal(out.reconciled.length, 0);
+  assert.equal(store.getTask(task.id).state, 'RUNNING');
+});
+
 test('auth expiry: expired authorization is denied when maxAuthAgeMs is set', () => {
   const policy = createPolicy({ allowedDirs: [process.cwd()], maxAuthAgeMs: 1000 });
   const task = createTask(baseTask({ authorization: { decision: 'approved', authorized_by: 'tester', authorized_at: new Date(Date.now() - 10_000).toISOString() } }));

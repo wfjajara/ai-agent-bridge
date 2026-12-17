@@ -19,6 +19,7 @@ All notable changes to this project will be documented in this file.
 - Security hardening (2026-12-13 maintenance): OpenCode child-env allowlist (unrelated parent-shell secrets no longer flow to the child); `.env` deny rules for `grep` in the permission envelope + pre-run probes; central secret redaction at persistence for all runners (JWT/AWS/Google/Slack/private-key/assignment/URL-password shapes); execute-time policy revalidation (current allowlists + `maxAuthAgeMs` expiry); option-injection guard for agent/model/session shapes; `max_output_bytes` hard cap 10 MiB.
 - CLI robustness: `reconcile --older-than-ms` rejects invalid values (exit 2 instead of silently defaulting to 0); `cancel --reason <text>` persists the reason; `reconcile({now})` honors the injected clock and skips unparseable timestamps.
 - Verification gates: `verify` now calls the syntax gate explicitly and guards reports dir/exception, docs-index links, tracked `.env`, duplicate ADR ids, and U+FFFD in living docs.
+- Canal 2 -> GPT result adapter: optional `task.source_spec` reference, pure mapper + CLI `scripts/export-gpt-result.mjs` (`src/adapters/gptOpenbotBridge.js`) exporting `gpt-openbot-bridge/result@1` JSON/Markdown and appending the STATUS row through the bridge single-writer helper (idempotent, redacted, no overwrite).
 
 ### Changed
 - README restructured; links updated to new docs layout.

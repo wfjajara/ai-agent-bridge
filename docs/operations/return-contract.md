@@ -54,6 +54,34 @@ node scripts/return-result.mjs <taskId>
   `"<timestamp>.<deliveryId>.<body>"` (headers `X-Bridge-Timestamp`,
   `X-Bridge-Delivery-Id`, `X-Bridge-Signature: sha256=<hex>`).
 
+## Adaptador para o contrato GPT (gpt-openbot-bridge result@1)
+
+O retorno do canal 2 nao e escrito a mao pelo executor Orca/OpenCode. Depois
+de executar uma task, o resultado persistido e o envelope de retorno sao
+mapeados pelo adaptador `src/adapters/gptOpenbotBridge.js` / CLI
+`scripts/export-gpt-result.mjs` para o contrato consumido pelo GPT:
+
+- `results/<spec-basename>-<spec_sha8>.json` no schema
+  `gpt-openbot-bridge/result@1` (`done|failed|rejected_needs_approval`);
+- `results/<spec-basename>-<spec_sha8>.md` com secoes
+  Resultado / Resumo / Evidencias / Pendencias;
+- linha unica em `results/STATUS.md` gravada SOMENTE via
+  `gpt-openbot-bridge/scripts/append-status.mjs` (ADR-0002).
+
+A referencia da spec viaja na task em
+`source_spec: { "spec_path": "agents/specs/<x>.json", "spec_sha": "<sha>", "spec_id": "<id>" }`
+(campos `spec_sha`/`spec_id` opcionais; o sha pode ser resolvido por git no
+checkout da ponte). O adaptador redige segredos, e idempotente por
+(`spec_path`, `spec_sha8`) e nunca sobrescreve arquivo existente.
+
+```
+node scripts/export-gpt-result.mjs <taskId> --bridge-repo <gpt-openbot-bridge-checkout> [--dry-run]
+```
+
+Variaveis: `BRIDGE_DATA_DIR` (default `.bridge-data`),
+`GPT_BRIDGE_REPO_DIR` (alternativa a `--bridge-repo`). Opcionalmente grava o
+evento append-only `gpt_result.exported` em `channel-events.jsonl`.
+
 ## Recepcao de entrada (canal 2)
 
 ```

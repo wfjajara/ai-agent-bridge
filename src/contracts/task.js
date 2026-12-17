@@ -59,6 +59,8 @@ export function createTask(input = {}) {
     scope: input.scope ?? null,
     approval_ref: input.approval_ref ?? null,
     idempotency_key: input.idempotency_key ?? null,
+    // Canal 2 -> gpt-openbot-bridge result@1 adapter reference (optional).
+    source_spec: input.source_spec ?? null,
     state: 'CREATED',
     created_at: new Date().toISOString(),
   };
@@ -115,6 +117,22 @@ export function validateTask(task) {
     const v = task[field];
     if (v !== undefined && v !== null && (typeof v !== 'string' || !v.trim())) {
       errors.push(`${field} must be a non-empty string when provided`);
+    }
+  }
+  if (task.source_spec !== undefined && task.source_spec !== null) {
+    const s = task.source_spec;
+    if (!s || typeof s !== 'object' || Array.isArray(s)) {
+      errors.push('source_spec must be an object { spec_path, spec_sha?, spec_id? }');
+    } else {
+      if (typeof s.spec_path !== 'string' || !/^agents\/specs\/[\w.\-]+\.json$/.test(s.spec_path)) {
+        errors.push('source_spec.spec_path must look like agents/specs/<name>.json');
+      }
+      if (s.spec_sha !== undefined && s.spec_sha !== null && (typeof s.spec_sha !== 'string' || !/^[0-9a-f]{7,40}$/.test(s.spec_sha))) {
+        errors.push('source_spec.spec_sha must be a 7..40 char lowercase hex sha when provided');
+      }
+      if (s.spec_id !== undefined && s.spec_id !== null && (typeof s.spec_id !== 'string' || !s.spec_id.trim())) {
+        errors.push('source_spec.spec_id must be a non-empty string when provided');
+      }
     }
   }
   const auth = task.authorization;

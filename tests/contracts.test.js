@@ -45,6 +45,14 @@ test('validateTask accepts a fully valid task', () => {
   assert.deepEqual(validateTask(validTask()), { ok: true, errors: [] });
 });
 
+test('validateTask accepts optional source_spec reference and rejects malformed values', () => {
+  const okTask = validTask({ source_spec: { spec_path: 'agents/specs/demo.json', spec_sha: 'abcdef1234567890', spec_id: 'demo' } });
+  assert.deepEqual(validateTask(okTask), { ok: true, errors: [] });
+  assert.equal(validateTask(validTask({ source_spec: { spec_path: 'not-a-spec.json' } })).ok, false);
+  assert.equal(validateTask(validTask({ source_spec: { spec_path: 'agents/specs/demo.json', spec_sha: 'ZZZ' } })).ok, false);
+  assert.equal(validateTask(validTask({ source_spec: 'agents/specs/demo.json' })).ok, false);
+});
+
 test('validateTask rejects missing or non-approved authorization', () => {
   assert.match(validateTask(validTask({ authorization: null })).errors.join('; '), /authorization is required/);
   const denied = validTask({ authorization: { decision: 'denied', authorized_by: 'x', authorized_at: '2026-12-11T00:00:00Z' } });

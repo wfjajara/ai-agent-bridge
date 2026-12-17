@@ -207,6 +207,12 @@ export function buildBridgePermissions({ access, workspaceDir }) {
     deny('read', '*.env'),
     deny('read', '*.env.*'),
     allow('read', '*.env.example'),
+    // grep resource is the search pattern in OpenCode, so file-path denies
+    // alone may not bind it; deny .env-shaped grep resources explicitly.
+    deny('grep', '*.env'),
+    deny('grep', '*.env.*'),
+    deny('grep', '**/*.env'),
+    deny('grep', '**/.env'),
   );
   if (readWrite) {
     rules.push(
@@ -241,6 +247,9 @@ export function buildBridgePolicies({ access }) {
     denyTool('execute:*'),
     denyTool('read:*.env'),
     denyTool('read:*.env.*'),
+    denyTool('grep:*.env'),
+    denyTool('grep:*.env.*'),
+    denyTool('grep:**/.env'),
     { action: 'mcp.use', resource: '*', effect: 'deny' },
     { action: 'skill.use', resource: '*', effect: 'deny' },
   ];
@@ -283,8 +292,33 @@ export function effectiveAgentFor(task) {
  * OPENCODE_CONFIG* variables are replaced deterministically for the child.
  * No temporary files are created.
  */
+// Child-env allowlist: OS essentials + AI-provider credential variables
+// (OpenCode needs the selected provider's key; unrelated secrets exported in
+// the parent shell — GitHub/Supabase/ClickUp/Vercel tokens etc. — must NOT
+// flow into the child). Custom providers with other env names need their
+// key in the parent's own auth store instead (documented limitation).
+const CHILD_ENV_EXACT = new Set([
+  'PATH', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'USERNAME', 'USERDOMAIN',
+  'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'APPDATA', 'LOCALAPPDATA',
+  'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMW6432', 'TEMP', 'TMP', 'TMPDIR',
+  'NUMBER_OF_PROCESSORS', 'PROCESSOR_ARCHITECTURE', 'PROCESSOR_IDENTIFIER', 'PROCESSOR_LEVEL', 'PROCESSOR_REVISION',
+  'LANG', 'LANGUAGE', 'TZ', 'TERM', 'COLORTERM', 'NO_COLOR', 'FORCE_COLOR', 'CI',
+  'NODE_ENV', 'SHELL', 'EDITOR', 'VISUAL', 'PAGER',
+]);
+const CHILD_ENV_PREFIXES = [
+  'LC_', 'XDG_', 'OPENCODE_', 'OLLAMA_',
+  'ANTHROPIC_', 'OPENAI_', 'AZURE_OPENAI_', 'DEEPSEEK_', 'OPENROUTER_',
+  'GOOGLE_', 'GEMINI_', 'AWS_',
+];
+
 export function buildChildEnv({ access, workspaceDir, agent, baseEnv = process.env }) {
-  const env = { ...baseEnv };
+  const env = {};
+  for (const [key, value] of Object.entries(baseEnv || {})) {
+    const upper = key.toUpperCase();
+    if (CHILD_ENV_EXACT.has(upper) || CHILD_ENV_PREFIXES.some((p) => upper.startsWith(p))) {
+      env[key] = value;
+    }
+  }
   delete env.OPENCODE_CONFIG;
   delete env.OPENCODE_CONFIG_CONTENT;
   delete env.OPENCODE_CONFIG_DIR;
@@ -294,6 +328,10 @@ export function buildChildEnv({ access, workspaceDir, agent, baseEnv = process.e
   env.OPENCODE_DISABLE_PROJECT_CONFIG = '1';
   return env;
 }
+
+const AGENT_SHAPE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const MODEL_SHAPE = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}$/;
+const SESSION_SHAPE = /^[A-Za-z0-9_-]{1,128}$/;
 
 export class OpenCodeRunner extends BaseRunner {
   constructor({ binary, spawner = defaultSpawner, defaultModel = null, verifyConfig = true } = {}) {
@@ -380,6 +418,8 @@ export class OpenCodeRunner extends BaseRunner {
       ['glob', 'src/**/*.ts', 'allow'],
       ['glob', '../*.ts', 'deny'],
       ['grep', 'needle', 'allow'],
+      ['grep', '.env', 'deny'],
+      ['grep', 'config/.env', 'deny'],
       readWrite ? ['edit', 'src/file.ts', 'allow'] : ['edit', 'src/file.ts', 'deny'],
       readWrite ? ['edit', `${ws}/file.ts`, 'allow'] : ['edit', `${ws}/file.ts`, 'deny'],
       ['edit', '../outside.txt', 'deny'],
@@ -398,7 +438,19 @@ export class OpenCodeRunner extends BaseRunner {
 
   async run(ctx) {
     const timeoutMs = ctx.timeoutMs || ctx.task.limits?.timeout_ms || 120000;
-    const maxOutputBytes = ctx.task.limits?.max_output_bytes || 1048576;
+    const maxOutputBytes = Math.min(ctx.task.limits?.max_output_bytes || 1048576, 10485760);
+    // Option-injection guard: agent/model/session are inserted after
+    // --agent/--model/--session; refuse shapes that could smuggle flags.
+    const modelOpt = ctx.task.executor_options?.model || this.defaultModel;
+    if (!AGENT_SHAPE.test(effectiveAgentFor(ctx.task)) || (modelOpt && !MODEL_SHAPE.test(String(modelOpt))) || (ctx.sessionId && !SESSION_SHAPE.test(String(ctx.sessionId)))) {
+      return {
+        status: 'failed',
+        output: '',
+        error: 'invalid agent/model/session shape; refusing to run (option-injection guard)',
+        exitCode: null,
+        sessionId: ctx.sessionId || null,
+      };
+    }
     const access = resolveFilesystemAccess(ctx.task);
     if (access === null) {
       return {

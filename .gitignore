@@ -16,8 +16,15 @@ id_rsa*
 .netrc
 .git-credentials
 .aws/
-credentials.json
+.gnupg/
+credentials.*
 secrets.json
+secrets/
+*.secret
+*.secrets
+id_ed25519*
+.kube/
+.docker/config.json
 *service-account*.json
 .envrc
 *.kdbx

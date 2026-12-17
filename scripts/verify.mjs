@@ -29,6 +29,7 @@ const required = [
   'docs/operations/backlog.md',
   'docs/operations/verification.md',
   'docs/operations/aiox-runtime.md',
+  'docs/operations/release-policy.md',
   'docs/architecture/ARCHITECTURE.md',
   'docs/architecture/ADR-0001-hmac-relay-transport.md',
   'docs/architecture/ADR-0002-orca-adapter-contract.md',
@@ -59,6 +60,7 @@ const livingDocs = [
   'docs/operations/env-baseline.md',
   'docs/operations/verification.md',
   'docs/operations/aiox-runtime.md',
+  'docs/operations/release-policy.md',
   'docs/operations/IMPLEMENTATION-STATUS.md',
   'docs/security/SECURITY-MODEL.md',
   'docs/architecture/ARCHITECTURE.md',
@@ -115,6 +117,37 @@ ok(
   crlfFiles.length ? `CRLF in: ${crlfFiles.join(', ')}` : `${ownTextFiles.length} files checked`,
 );
 
+// 1d) estate-structure guards (repo-structure-standard P2): reports dir or
+// declared exception, docs/README mandatory links, .env never tracked,
+// no duplicate ADR ids, no U+FFFD in living docs.
+ok('exists docs/reports/', fs.existsSync(path.join(root, 'docs/reports')));
+ok('exists docs/reports/README.md (exception declared)', fs.existsSync(path.join(root, 'docs/reports/README.md')));
+{
+  const idx = fs.existsSync(path.join(root, 'docs/README.md')) ? fs.readFileSync(path.join(root, 'docs/README.md'), 'utf8') : '';
+  for (const link of ['operations/backlog.md', 'operations/verification.md', 'SECURITY.md']) {
+    ok(`docs/README links ${link}`, idx.includes(link));
+  }
+  const tracked = run('git', ['ls-files', '--error-unmatch', '.env'], { cwd: root });
+  ok('.env not tracked by git', tracked.status !== 0);
+  const adrFiles = fs.existsSync(path.join(root, 'docs/architecture'))
+    ? fs.readdirSync(path.join(root, 'docs/architecture')).filter((f) => /^ADR-\d+/.test(f))
+    : [];
+  const adrIds = adrFiles.map((f) => f.match(/^ADR-\d+/)[0]);
+  ok('no duplicate ADR ids', new Set(adrIds).size === adrIds.length, adrIds.join(', ') || '(none)');
+  for (const rel of livingDocs) {
+    const p = path.join(root, rel);
+    if (!fs.existsSync(p)) continue;
+    ok(`no U+FFFD in ${rel}`, !fs.readFileSync(p, 'utf8').includes('\uFFFD'));
+  }
+}
+
+// 1e) syntax gate, called explicitly (not only indirectly via its smoke test)
+{
+  const syntax = run(process.execPath, ['scripts/check-syntax.mjs'], { cwd: root });
+  ok('npm run check equivalent (node --check)', syntax.status === 0, syntax.status === 0 ? String(syntax.stdout).trim() : `exit ${syntax.status}`);
+  if (syntax.status !== 0 && syntax.stderr) console.log(String(syntax.stderr).trim().split(/\r?\n/).slice(-10).join('\n'));
+}
+
 // 2) unit tests
 // NOTE(2026-12-13): pass explicit test files, not the bare directory.
 // Node >=22 treats a directory argument as a module path (MODULE_NOT_FOUND
@@ -127,6 +160,7 @@ const testFiles = fs.existsSync(testsDir)
       .sort()
       .map((f) => path.join('tests', f))
   : [];
+ok('test files discovered (non-empty)', testFiles.length > 0, `${testFiles.length} files`);
 const test = run(process.execPath, ['--test', ...testFiles], { cwd: root });
 ok(`node --test (${testFiles.length} files)`, test.status === 0, test.status === 0 ? 'pass' : `exit ${test.status}`);
 if (test.status !== 0 && test.stderr) console.log(String(test.stderr).trim().split(/\r?\n/).slice(-15).join('\n'));

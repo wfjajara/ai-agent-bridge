@@ -37,6 +37,10 @@ for (const rel of files) {
   }
 }
 
+if (files.length === 0) {
+  console.log('\nFAILED: no JS files found (vacuous pass refused)');
+  process.exit(1);
+}
 if (failed) {
   console.log(`\nFAILED: ${failed}/${files.length} file(s) with syntax errors`);
   process.exit(1);
